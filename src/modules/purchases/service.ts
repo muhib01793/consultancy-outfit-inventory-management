@@ -3,6 +3,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@/generated/prisma/client";
 import { writeAuditLog } from "@/lib/audit/write";
+import { createNotification } from "@/lib/notifications/create";
 import { prisma } from "@/lib/database/prisma";
 import type {
   CreatePurchaseOrderInput,
@@ -252,6 +253,7 @@ export async function receivePurchaseOrder(
         select: {
           reference: true,
           warehouseId: true,
+          createdById: true,
           status: true,
           items: { select: { productId: true, orderedQuantity: true, receivedQuantity: true } },
         },
@@ -329,6 +331,13 @@ export async function receivePurchaseOrder(
           })),
           status: updated.status,
         },
+      });
+      await createNotification(transaction, {
+        userId: order.createdById,
+        title: "Purchase receipt recorded",
+        message: `A receipt was recorded for purchase order ${order.reference}. Current status: ${updated.status.toLowerCase().replaceAll("_", " ")}.`,
+        entityType: "PurchaseOrder",
+        entityId: id,
       });
       return { order: serializeOrder(updated), replayed: false };
     });

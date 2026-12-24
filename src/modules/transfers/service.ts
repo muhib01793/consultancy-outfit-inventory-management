@@ -3,6 +3,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@/generated/prisma/client";
 import { writeAuditLog } from "@/lib/audit/write";
+import { createNotification } from "@/lib/notifications/create";
 import { prisma } from "@/lib/database/prisma";
 import type {
   CreateTransferInput,
@@ -228,7 +229,7 @@ export async function decideTransfer(
   return prisma.$transaction(async (transaction) => {
     const transfer = await transaction.stockTransfer.findUnique({
       where: { id },
-      select: { status: true },
+      select: { status: true, createdById: true, reference: true },
     });
     if (!transfer) throw new TransferNotFoundError();
     if (transfer.status !== "REQUESTED") {
@@ -254,6 +255,15 @@ export async function decideTransfer(
       entityType: "StockTransfer",
       entityId: id,
       details: { status: updated.status, rejectionReason: reason ?? null },
+    });
+    await createNotification(transaction, {
+      userId: transfer.createdById,
+      title: decision === "approve" ? "Transfer approved" : "Transfer rejected",
+      message: decision === "approve"
+        ? `Transfer ${transfer.reference} has been approved.`
+        : `Transfer ${transfer.reference} was rejected${reason ? `: ${reason}` : "."}`,
+      entityType: "StockTransfer",
+      entityId: id,
     });
     return serializeTransfer(updated);
   });
@@ -358,6 +368,7 @@ export async function receiveTransfer(
       select: {
         id: true,
         status: true,
+        createdById: true,
         destinationWarehouseId: true,
         reference: true,
         items: {
@@ -475,6 +486,13 @@ export async function receiveTransfer(
         })),
         status: updated.status,
       },
+    });
+    await createNotification(transaction, {
+      userId: transfer.createdById,
+      title: "Transfer receipt recorded",
+      message: `A receipt was recorded for transfer ${transfer.reference}. Current status: ${updated.status.toLowerCase().replaceAll("_", " ")}.`,
+      entityType: "StockTransfer",
+      entityId: id,
     });
     return { transfer: serializeTransfer(updated), replayed: false };
   });
