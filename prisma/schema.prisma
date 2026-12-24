@@ -42,6 +42,57 @@ model StockTransferItem {
   @@index([productId])
 }
 
+model Supplier {
+  id             String          @id @default(uuid()) @db.Uuid
+  name           String          @db.VarChar(160)
+  contactName    String?         @db.VarChar(120)
+  email          String?         @db.VarChar(320)
+  phone          String?         @db.VarChar(32)
+  address        String?         @db.VarChar(500)
+  notes          String?         @db.VarChar(1000)
+  isActive       Boolean         @default(true)
+  purchaseOrders PurchaseOrder[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([name, isActive])
+}
+
+model PurchaseOrder {
+  id          String              @id @default(uuid()) @db.Uuid
+  reference   String              @unique @db.VarChar(48)
+  supplierId  String              @db.Uuid
+  warehouseId String              @db.Uuid
+  status      PurchaseOrderStatus @default(DRAFT)
+  notes       String?             @db.VarChar(500)
+  orderedAt   DateTime?
+  expectedAt  DateTime?
+  receivedAt  DateTime?
+  createdById String              @db.Uuid
+  supplier    Supplier            @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  warehouse   Warehouse           @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  createdBy   User                @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  items       PurchaseOrderItem[]
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@index([supplierId, status, createdAt])
+  @@index([warehouseId, status, createdAt])
+}
+
+model PurchaseOrderItem {
+  purchaseOrderId  String        @db.Uuid
+  productId        String        @db.Uuid
+  orderedQuantity  Decimal       @db.Decimal(14, 3)
+  receivedQuantity Decimal       @default(0) @db.Decimal(14, 3)
+  unitCost         Decimal       @db.Decimal(14, 2)
+  purchaseOrder    PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  product          Product       @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@id([purchaseOrderId, productId])
+  @@index([productId])
+}
+
 datasource db {
   provider = "postgresql"
 }
@@ -62,6 +113,14 @@ enum StockTransferStatus {
   APPROVED
   REJECTED
   IN_TRANSIT
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
+enum PurchaseOrderStatus {
+  DRAFT
+  ORDERED
   PARTIALLY_RECEIVED
   RECEIVED
   CANCELLED
@@ -88,6 +147,7 @@ model Warehouse {
   userAssignments   UserWarehouse[]
   outgoingTransfers StockTransfer[] @relation("TransferSourceWarehouse")
   incomingTransfers StockTransfer[] @relation("TransferDestinationWarehouse")
+  purchaseOrders    PurchaseOrder[]
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
 
@@ -108,19 +168,20 @@ model Category {
 }
 
 model Product {
-  id            String              @id @default(uuid()) @db.Uuid
-  sku           String              @unique @db.VarChar(64)
-  name          String              @db.VarChar(200)
-  categoryId    String?             @db.Uuid
-  brand         String?             @db.VarChar(120)
-  description   String?             @db.VarChar(1000)
-  unit          String              @default("pcs") @db.VarChar(24)
-  isActive      Boolean             @default(true)
-  category      Category?           @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  inventory     Inventory[]
-  transferItems StockTransferItem[]
-  createdAt     DateTime            @default(now())
-  updatedAt     DateTime            @updatedAt
+  id                 String              @id @default(uuid()) @db.Uuid
+  sku                String              @unique @db.VarChar(64)
+  name               String              @db.VarChar(200)
+  categoryId         String?             @db.Uuid
+  brand              String?             @db.VarChar(120)
+  description        String?             @db.VarChar(1000)
+  unit               String              @default("pcs") @db.VarChar(24)
+  isActive           Boolean             @default(true)
+  category           Category?           @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  inventory          Inventory[]
+  transferItems      StockTransferItem[]
+  purchaseOrderItems PurchaseOrderItem[]
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
 
   @@index([categoryId, isActive])
   @@index([isActive])
@@ -161,23 +222,24 @@ model StockMovement {
 }
 
 model User {
-  id                   String          @id @default(uuid()) @db.Uuid
-  name                 String          @db.VarChar(120)
-  email                String          @unique @db.VarChar(320)
-  passwordHash         String          @db.VarChar(255)
-  isActive             Boolean         @default(true)
-  sessionVersion       Int             @default(0)
-  failedLoginCount     Int             @default(0)
-  lockedUntil          DateTime?
-  roles                UserRole[]
-  branchAssignments    UserBranch[]
-  warehouseAssignments UserWarehouse[]
-  stockMovements       StockMovement[]
-  createdTransfers     StockTransfer[] @relation("TransferCreator")
-  approvedTransfers    StockTransfer[] @relation("TransferApprover")
-  rejectedTransfers    StockTransfer[] @relation("TransferRejector")
-  createdAt            DateTime        @default(now())
-  updatedAt            DateTime        @updatedAt
+  id                    String          @id @default(uuid()) @db.Uuid
+  name                  String          @db.VarChar(120)
+  email                 String          @unique @db.VarChar(320)
+  passwordHash          String          @db.VarChar(255)
+  isActive              Boolean         @default(true)
+  sessionVersion        Int             @default(0)
+  failedLoginCount      Int             @default(0)
+  lockedUntil           DateTime?
+  roles                 UserRole[]
+  branchAssignments     UserBranch[]
+  warehouseAssignments  UserWarehouse[]
+  stockMovements        StockMovement[]
+  createdTransfers      StockTransfer[] @relation("TransferCreator")
+  approvedTransfers     StockTransfer[] @relation("TransferApprover")
+  rejectedTransfers     StockTransfer[] @relation("TransferRejector")
+  createdPurchaseOrders PurchaseOrder[]
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
 
   @@index([isActive])
 }
