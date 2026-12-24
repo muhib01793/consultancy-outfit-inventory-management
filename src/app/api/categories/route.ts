@@ -1,60 +1,41 @@
 
 import { NextRequest, NextResponse } from "next/server";
-import { ZodError } from "zod";
 
-import { createCategorySchema } from "@/modules/categories/schemas";
+import {
+  createCategorySchema,
+  listCategoriesQuerySchema,
+} from "@/modules/categories/schemas";
 import {
   CategoryConflictError,
   createCategory,
   getCategories,
 } from "@/modules/categories/service";
 
-function getPositiveInteger(
-  value: string | null,
-  fallback: number,
-  maximum: number,
-): number {
-  if (!value) return fallback;
-
-  const parsed = Number(value);
-
-  if (!Number.isSafeInteger(parsed) || parsed < 1) {
-    return fallback;
-  }
-
-  return Math.min(parsed, maximum);
-}
-
 // GET /api/categories
 export async function GET(request: NextRequest) {
   try {
     const searchParams = request.nextUrl.searchParams;
+    const validation = listCategoriesQuerySchema.safeParse({
+      search: searchParams.get("search") ?? undefined,
+      page: searchParams.get("page"),
+      limit: searchParams.get("limit"),
+      isActive: searchParams.get("isActive") ?? undefined,
+    });
 
-    const search = searchParams.get("search")?.trim() || undefined;
-    const page = getPositiveInteger(searchParams.get("page"), 1, 100000);
-    const limit = getPositiveInteger(searchParams.get("limit"), 20, 100);
-
-    const activeParam = searchParams.get("isActive");
-
-    if (
-      activeParam !== null &&
-      activeParam !== "true" &&
-      activeParam !== "false"
-    ) {
+    if (!validation.success) {
       return NextResponse.json(
-        { success: false, message: "isActive must be true or false." },
+        {
+          success: false,
+          message: "Invalid query parameters.",
+          errors: validation.error.issues,
+        },
         { status: 400 },
       );
     }
 
-    const isActive =
-      activeParam === null ? undefined : activeParam === "true";
-
     const result = await getCategories({
-      search,
-      page,
-      limit,
-      isActive,
+      ...validation.data,
+      search: validation.data.search || undefined,
     });
 
     return NextResponse.json({
@@ -62,7 +43,9 @@ export async function GET(request: NextRequest) {
       ...result,
     });
   } catch (error) {
-    console.error("GET /api/categories failed:", error);
+    console.error("GET /api/categories failed", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
 
     return NextResponse.json(
       { success: false, message: "Unable to retrieve categories." },
@@ -106,14 +89,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (error instanceof SyntaxError || error instanceof ZodError) {
+    if (error instanceof SyntaxError) {
       return NextResponse.json(
         { success: false, message: "Invalid request body." },
         { status: 400 },
       );
     }
 
-    console.error("POST /api/categories failed:", error);
+    console.error("POST /api/categories failed", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
 
     return NextResponse.json(
       { success: false, message: "Unable to create category." },

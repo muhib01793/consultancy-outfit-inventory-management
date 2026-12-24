@@ -2,23 +2,34 @@
 
 ## Status
 
-This document defines the initial API contract conventions. Routes are planned; the examples below do not claim that endpoints exist.
+This document defines the initial API conventions. Category routes are implemented; other listed routes may still be planned or in progress.
 
 ## Design
 
-Use Next.js Route Handlers under `/api`. Resource collections use plural nouns; workflow transitions use explicit action endpoints. Each endpoint authenticates the session, validates input with Zod, checks permissions and branch scope on the server, and delegates business rules to an application service.
+Use Next.js Route Handlers under `/api`. Resource collections use plural nouns; workflow transitions use explicit action endpoints. The target policy is to authenticate the session, validate input with Zod, check permissions and branch scope on the server, and delegate business rules to an application service.
 
-Planned route families include:
+The current category handlers do not yet enforce authentication or branch authorization. Do not expose them or the application to untrusted networks until those controls are implemented.
+
+Implemented category routes:
+
+- `GET /api/categories` — optional `search` (up to 100 characters), `page` (default 1, range 1–100000), `limit` (default 20, range 1–100), and `isActive` (`true` or `false`). Invalid query parameters return `400`.
+- `POST /api/categories`
+- `GET /api/categories/{id}`
+- `PATCH /api/categories/{id}`
+
+Other planned route families include:
 
 - `/api/auth/*`
 - `/api/branches`
-- `/api/products`, `/api/categories`, `/api/brands`, `/api/units`
+- `/api/products`, `/api/brands`, `/api/units`
 - `/api/warehouses`, `/api/inventory`
 - `/api/transfers` and `/api/transfers/{id}/approve|reject|dispatch|receive`
 - `/api/suppliers`, `/api/purchases`, `/api/goods-receipts`
 - `/api/customers`, `/api/sales`, `/api/reports`
 
 ## Response shape
+
+The following is the target response convention. Current category routes wrap responses with `success`; list responses include `data` and `pagination`, while validation errors include `message` and `errors`.
 
 Successful single-resource response:
 

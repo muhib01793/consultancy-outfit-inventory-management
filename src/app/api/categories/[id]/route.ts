@@ -1,6 +1,5 @@
 
 import { NextRequest, NextResponse } from "next/server";
-import { ZodError } from "zod";
 
 import { updateCategorySchema } from "@/modules/categories/schemas";
 
@@ -48,7 +47,9 @@ export async function GET(
       );
     }
 
-    console.error("GET /api/categories/[id] failed:", error);
+    console.error("GET /api/categories/[id] failed", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
 
     return NextResponse.json(
       { success: false, message: "Unable to retrieve category." },
@@ -108,14 +109,16 @@ export async function PATCH(
       );
     }
 
-    if (error instanceof SyntaxError || error instanceof ZodError) {
+    if (error instanceof SyntaxError) {
       return NextResponse.json(
         { success: false, message: "Invalid request body." },
         { status: 400 },
       );
     }
 
-    console.error("PATCH /api/categories/[id] failed:", error);
+    console.error("PATCH /api/categories/[id] failed", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
 
     return NextResponse.json(
       { success: false, message: "Unable to update category." },
