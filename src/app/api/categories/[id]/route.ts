@@ -1,13 +1,8 @@
 
-import { NextRequest, NextResponse } from "next/server";
-import { ZodError } from "zod";
-
-import { updateCategorySchema } from "@/modules/categories/schemas";
 import {
   CategoryConflictError,
   CategoryNotFoundError,
   getCategoryById,
-  setCategoryStatus,
   updateCategory,
 } from "@/modules/categories/service";
 
