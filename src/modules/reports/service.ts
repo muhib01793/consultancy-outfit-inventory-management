@@ -34,6 +34,37 @@ function warehouseFilter(
   return and.length ? { AND: and } : {};
 }
 
+function warehouseSqlFilter(
+  query: InventoryReportQuery,
+  scope?: ReportScope,
+) {
+  const conditions: Prisma.Sql[] = [];
+  if (query.branchId) conditions.push(Prisma.sql`w."branchId" = ${query.branchId}::uuid`);
+  if (query.warehouseId) conditions.push(Prisma.sql`w."id" = ${query.warehouseId}::uuid`);
+  if (scope?.branchIds || scope?.warehouseIds) {
+    const accessible: Prisma.Sql[] = [];
+    if (scope.branchIds) {
+      accessible.push(
+        scope.branchIds.length
+          ? Prisma.sql`w."branchId" IN (${Prisma.join(scope.branchIds.map((id) => Prisma.sql`${id}::uuid`))})`
+          : Prisma.sql`FALSE`,
+      );
+    }
+    if (scope.warehouseIds) {
+      accessible.push(
+        scope.warehouseIds.length
+          ? Prisma.sql`w."id" IN (${Prisma.join(scope.warehouseIds.map((id) => Prisma.sql`${id}::uuid`))})`
+          : Prisma.sql`FALSE`,
+      );
+    }
+    conditions.push(Prisma.sql`(${Prisma.join(accessible, " OR ")})`);
+  }
+  return Prisma.sql`WHERE ${Prisma.join(
+    conditions.length ? conditions : [Prisma.sql`TRUE`],
+    " AND ",
+  )}`;
+}
+
 function dateFilter(query: InventoryReportQuery): Prisma.DateTimeFilter | undefined {
   if (!query.from && !query.to) return undefined;
   return {
@@ -57,7 +88,7 @@ export async function getInventoryReport(
   const [
     stockTotals,
     inventoryRecordCount,
-    productBalances,
+    distinctProductCountRows,
     inventoryByWarehouse,
     stockMovements,
     recentMovements,
@@ -66,7 +97,12 @@ export async function getInventoryReport(
   ] = await Promise.all([
     prisma.inventory.aggregate({ where: inventoryWhere, _sum: { quantity: true } }),
     prisma.inventory.count({ where: inventoryWhere }),
-    prisma.inventory.groupBy({ by: ["productId"], where: inventoryWhere }),
+    prisma.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`
+      SELECT COUNT(DISTINCT i."productId") AS count
+      FROM "Inventory" i
+      JOIN "Warehouse" w ON w."id" = i."warehouseId"
+      ${warehouseSqlFilter(query, scope)}
+    `),
     prisma.inventory.groupBy({
       by: ["warehouseId"],
       where: inventoryWhere,
@@ -135,7 +171,7 @@ export async function getInventoryReport(
     summary: {
       totalStockQuantity: stockTotals._sum.quantity?.toString() ?? "0",
       inventoryRecordCount,
-      distinctProductCount: productBalances.length,
+      distinctProductCount: Number(distinctProductCountRows[0]?.count ?? BigInt(0)),
       movementCount: stockMovements.reduce((sum, item) => sum + item._count._all, 0),
     },
     byWarehouse: inventoryByWarehouse.map((item) => ({
