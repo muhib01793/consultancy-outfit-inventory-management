@@ -8,8 +8,12 @@ import {
   createBranch,
   getBranches,
 } from "@/modules/branches/service";
+import { authorizeRequest } from "@/lib/auth/authorization";
 
 export async function GET(request: NextRequest) {
+  const access = await authorizeRequest("branches.read");
+  if (access.response) return access.response;
+
   try {
     const params = request.nextUrl.searchParams;
 
@@ -52,6 +56,9 @@ export async function GET(request: NextRequest) {
       search,
       page,
       limit,
+      ...(access.user?.roleCodes.includes("SUPER_ADMIN")
+        ? {}
+        : { branchIds: access.user?.branchIds ?? [] }),
       ...(activeParam !== null && {
         isActive: activeParam === "true",
       }),
@@ -73,6 +80,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const access = await authorizeRequest("branches.write");
+  if (access.response) return access.response;
+
   try {
     const body: unknown = await request.json();
     const input = createBranchSchema.parse(body);

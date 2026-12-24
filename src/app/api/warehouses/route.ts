@@ -9,8 +9,15 @@ import {
   InvalidWarehouseBranchError,
   WarehouseConflictError,
 } from "@/modules/warehouses/service";
+import {
+  authorizeRequest,
+  canAccessBranch,
+} from "@/lib/auth/authorization";
 
 export async function GET(request: NextRequest) {
+  const access = await authorizeRequest("warehouses.read");
+  if (access.response) return access.response;
+
   try {
     const params = request.nextUrl.searchParams;
 
@@ -49,6 +56,12 @@ export async function GET(request: NextRequest) {
       page,
       limit,
       branchId,
+      ...(access.user?.roleCodes.includes("SUPER_ADMIN")
+        ? {}
+        : {
+            branchIds: access.user?.branchIds ?? [],
+            warehouseIds: access.user?.warehouseIds ?? [],
+          }),
       ...(activeParam !== null && {
         isActive: activeParam === "true",
       }),
@@ -67,9 +80,21 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const access = await authorizeRequest("warehouses.write");
+  if (access.response) return access.response;
+
   try {
     const body: unknown = await request.json();
     const input = createWarehouseSchema.parse(body);
+    if (
+      !access.user?.roleCodes.includes("SUPER_ADMIN") &&
+      !(await canAccessBranch(access.user!, input.branchId))
+    ) {
+      return NextResponse.json(
+        { success: false, message: "Branch not found." },
+        { status: 404 },
+      );
+    }
 
     const warehouse = await createWarehouse(input);
 

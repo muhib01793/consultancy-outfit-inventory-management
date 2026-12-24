@@ -112,6 +112,8 @@ export async function getWarehouses(options?: {
   limit?: number;
   branchId?: string;
   isActive?: boolean;
+  branchIds?: string[];
+  warehouseIds?: string[];
 }) {
   const page = options?.page ?? 1;
   const limit = options?.limit ?? 20;
@@ -119,6 +121,12 @@ export async function getWarehouses(options?: {
   const where: Prisma.WarehouseWhereInput = {
     ...(options?.branchId && {
       branchId: options.branchId,
+    }),
+    ...((options?.branchIds || options?.warehouseIds) && {
+      OR: [
+        ...(options.branchIds ? [{ branchId: { in: options.branchIds } }] : []),
+        ...(options.warehouseIds ? [{ id: { in: options.warehouseIds } }] : []),
+      ],
     }),
     ...(options?.isActive !== undefined && {
       isActive: options.isActive,

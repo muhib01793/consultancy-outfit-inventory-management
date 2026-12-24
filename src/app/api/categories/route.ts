@@ -10,9 +10,13 @@ import {
   createCategory,
   getCategories,
 } from "@/modules/categories/service";
+import { authorizeRequest } from "@/lib/auth/authorization";
 
 // GET /api/categories
 export async function GET(request: NextRequest) {
+  const access = await authorizeRequest("categories.read");
+  if (access.response) return access.response;
+
   try {
     const searchParams = request.nextUrl.searchParams;
     const validation = listCategoriesQuerySchema.safeParse({
@@ -56,6 +60,9 @@ export async function GET(request: NextRequest) {
 
 // POST /api/categories
 export async function POST(request: NextRequest) {
+  const access = await authorizeRequest("categories.write");
+  if (access.response) return access.response;
+
   try {
     const body: unknown = await request.json();
     const validation = createCategorySchema.safeParse(body);

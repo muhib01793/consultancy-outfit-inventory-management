@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { signOut } from "next-auth/react";
 import { useState, type ReactNode } from "react";
 import DashboardIcon, {
   type DashboardIconName,
@@ -254,8 +255,15 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
                       Consultancy Outfit
                     </p>
                     <p className="mt-2 text-xs leading-5 text-slate-500">
-                      User accounts and sign-in are not implemented yet.
+                      Your session is protected. User account administration is restricted to administrators.
                     </p>
+                    <button
+                      className="mt-3 w-full rounded-lg bg-slate-900 px-3 py-2 text-left text-xs font-semibold text-white hover:bg-slate-700"
+                      onClick={() => signOut({ callbackUrl: "/login" })}
+                      type="button"
+                    >
+                      Sign out
+                    </button>
                   </div>
                 )}
               </div>

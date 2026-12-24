@@ -11,6 +11,7 @@ import {
   getProductById,
   updateProduct,
 } from "@/modules/products/service";
+import { authorizeRequest } from "@/lib/auth/authorization";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -21,6 +22,9 @@ export async function GET(
   _request: NextRequest,
   context: RouteContext,
 ) {
+  const access = await authorizeRequest("products.read");
+  if (access.response) return access.response;
+
   try {
     const { id } = await context.params;
 
@@ -52,6 +56,9 @@ export async function PATCH(
   request: NextRequest,
   context: RouteContext,
 ) {
+  const access = await authorizeRequest("products.write");
+  if (access.response) return access.response;
+
   try {
     const { id } = await context.params;
 

@@ -111,6 +111,7 @@ model User {
   email                String          @unique @db.VarChar(320)
   passwordHash         String          @db.VarChar(255)
   isActive             Boolean         @default(true)
+  sessionVersion       Int             @default(0)
   failedLoginCount     Int             @default(0)
   lockedUntil          DateTime?
   roles                UserRole[]

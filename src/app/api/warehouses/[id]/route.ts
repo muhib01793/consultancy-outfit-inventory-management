@@ -10,6 +10,11 @@ import {
   WarehouseConflictError,
   WarehouseNotFoundError,
 } from "@/modules/warehouses/service";
+import {
+  canAccessBranch,
+  authorizeRequest,
+  canAccessWarehouse,
+} from "@/lib/auth/authorization";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -19,8 +24,20 @@ export async function GET(
   _request: NextRequest,
   context: RouteContext,
 ) {
+  const access = await authorizeRequest("warehouses.read");
+  if (access.response) return access.response;
+
   try {
     const { id } = await context.params;
+    if (
+      !access.user?.roleCodes.includes("SUPER_ADMIN") &&
+      !(await canAccessWarehouse(access.user!, id))
+    ) {
+      return Response.json(
+        { success: false, message: "Warehouse not found." },
+        { status: 404 },
+      );
+    }
     const warehouse = await getWarehouseById(id);
 
     return NextResponse.json({
@@ -46,10 +63,32 @@ export async function PATCH(
   request: NextRequest,
   context: RouteContext,
 ) {
+  const access = await authorizeRequest("warehouses.write");
+  if (access.response) return access.response;
+
   try {
     const { id } = await context.params;
+    if (
+      !access.user?.roleCodes.includes("SUPER_ADMIN") &&
+      !(await canAccessWarehouse(access.user!, id))
+    ) {
+      return Response.json(
+        { success: false, message: "Warehouse not found." },
+        { status: 404 },
+      );
+    }
     const body: unknown = await request.json();
     const input = updateWarehouseSchema.parse(body);
+    if (
+      input.branchId &&
+      !access.user?.roleCodes.includes("SUPER_ADMIN") &&
+      !(await canAccessBranch(access.user!, input.branchId))
+    ) {
+      return Response.json(
+        { success: false, message: "Branch not found." },
+        { status: 404 },
+      );
+    }
 
     const warehouse = await updateWarehouse(id, input);
 

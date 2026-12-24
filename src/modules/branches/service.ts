@@ -75,11 +75,13 @@ export async function getBranches(options?: {
   page?: number;
   limit?: number;
   isActive?: boolean;
+  branchIds?: string[];
 }) {
   const page = options?.page ?? 1;
   const limit = options?.limit ?? 20;
 
   const where: Prisma.BranchWhereInput = {
+    ...(options?.branchIds && { id: { in: options.branchIds } }),
     ...(options?.isActive !== undefined && {
       isActive: options.isActive,
     }),

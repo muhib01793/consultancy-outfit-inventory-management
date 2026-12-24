@@ -9,6 +9,7 @@ import {
   ProductConflictError,
   InvalidProductCategoryError,
 } from "@/modules/products/service";
+import { authorizeRequest } from "@/lib/auth/authorization";
 
 function getPositiveInteger(
   value: string | null,
@@ -28,6 +29,9 @@ function getPositiveInteger(
 
 // GET /api/products
 export async function GET(request: NextRequest) {
+  const access = await authorizeRequest("products.read");
+  if (access.response) return access.response;
+
   try {
     const searchParams = request.nextUrl.searchParams;
 
@@ -93,6 +97,9 @@ export async function GET(request: NextRequest) {
 
 // POST /api/products
 export async function POST(request: NextRequest) {
+  const access = await authorizeRequest("products.write");
+  if (access.response) return access.response;
+
   try {
     const body: unknown = await request.json();
 

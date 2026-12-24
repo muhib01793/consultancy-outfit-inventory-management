@@ -9,6 +9,7 @@ import {
   getCategoryById,
   updateCategory,
 } from "@/modules/categories/service";
+import { authorizeRequest } from "@/lib/auth/authorization";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -23,6 +24,9 @@ export async function GET(
   _request: NextRequest,
   context: RouteContext,
 ) {
+  const access = await authorizeRequest("categories.read");
+  if (access.response) return access.response;
+
   try {
     const { id } = await context.params;
 
@@ -63,6 +67,9 @@ export async function PATCH(
   request: NextRequest,
   context: RouteContext,
 ) {
+  const access = await authorizeRequest("categories.write");
+  if (access.response) return access.response;
+
   try {
     const { id } = await context.params;
 

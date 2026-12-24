@@ -9,6 +9,10 @@ import {
   getBranchById,
   updateBranch,
 } from "@/modules/branches/service";
+import {
+  authorizeRequest,
+  canAccessBranch,
+} from "@/lib/auth/authorization";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -18,8 +22,20 @@ export async function GET(
   _request: NextRequest,
   context: RouteContext,
 ) {
+  const access = await authorizeRequest("branches.read");
+  if (access.response) return access.response;
+
   try {
     const { id } = await context.params;
+    if (
+      !access.user?.roleCodes.includes("SUPER_ADMIN") &&
+      !(await canAccessBranch(access.user!, id))
+    ) {
+      return Response.json(
+        { success: false, message: "Branch not found." },
+        { status: 404 },
+      );
+    }
     const branch = await getBranchById(id);
 
     return NextResponse.json({
@@ -45,8 +61,20 @@ export async function PATCH(
   request: NextRequest,
   context: RouteContext,
 ) {
+  const access = await authorizeRequest("branches.write");
+  if (access.response) return access.response;
+
   try {
     const { id } = await context.params;
+    if (
+      !access.user?.roleCodes.includes("SUPER_ADMIN") &&
+      !(await canAccessBranch(access.user!, id))
+    ) {
+      return Response.json(
+        { success: false, message: "Branch not found." },
+        { status: 404 },
+      );
+    }
     const body: unknown = await request.json();
     const input = updateBranchSchema.parse(body);
 
