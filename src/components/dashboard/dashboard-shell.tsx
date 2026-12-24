@@ -19,6 +19,8 @@ const navigation: {
   { label: "Products", icon: "products", href: "/products", permission: "products.read" },
   { label: "Categories", icon: "categories", href: "/categories", permission: "categories.read" },
   { label: "Inventory", icon: "inventory", href: "/inventory", permission: "inventory.read" },
+  { label: "Returns", icon: "activity", href: "/returns", permission: "inventory.read" },
+  { label: "Damages", icon: "activity", href: "/damages", permission: "inventory.read" },
   { label: "Warehouses", icon: "warehouses", href: "/warehouses", permission: "warehouses.read" },
   { label: "Branches", icon: "branches", href: "/branches", permission: "branches.read" },
   { label: "Stock Transfers", icon: "transfers", href: "/transfers", permission: "transfers.read" },
