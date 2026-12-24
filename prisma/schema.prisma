@@ -1,4 +1,3 @@
-
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -30,14 +29,14 @@ model Branch {
 }
 
 model Warehouse {
-  id         String      @id @default(uuid()) @db.Uuid
-  branchId   String      @db.Uuid
-  name       String      @db.VarChar(160)
-  isActive   Boolean     @default(true)
-  branch     Branch      @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  inventory  Inventory[]
-  createdAt  DateTime    @default(now())
-  updatedAt  DateTime    @updatedAt
+  id        String      @id @default(uuid()) @db.Uuid
+  branchId  String      @db.Uuid
+  name      String      @db.VarChar(160)
+  isActive  Boolean     @default(true)
+  branch    Branch      @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  inventory Inventory[]
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
 
   @@unique([branchId, name])
   @@index([branchId, isActive])
@@ -56,33 +55,33 @@ model Category {
 }
 
 model Product {
-  id                 String          @id @default(uuid()) @db.Uuid
-  sku                String          @unique @db.VarChar(64)
-  name               String          @db.VarChar(200)
-  categoryId         String?         @db.Uuid
-  brand              String?         @db.VarChar(120)
-  description        String?         @db.VarChar(1000)
-  unit               String          @default("pcs") @db.VarChar(24)
-  isActive           Boolean         @default(true)
-  category           Category?       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  inventory          Inventory[]
-  createdAt          DateTime        @default(now())
-  updatedAt          DateTime        @updatedAt
+  id          String      @id @default(uuid()) @db.Uuid
+  sku         String      @unique @db.VarChar(64)
+  name        String      @db.VarChar(200)
+  categoryId  String?     @db.Uuid
+  brand       String?     @db.VarChar(120)
+  description String?     @db.VarChar(1000)
+  unit        String      @default("pcs") @db.VarChar(24)
+  isActive    Boolean     @default(true)
+  category    Category?   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  inventory   Inventory[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
 
   @@index([categoryId, isActive])
   @@index([isActive])
 }
 
 model Inventory {
-  warehouseId String          @db.Uuid
-  productId   String          @db.Uuid
-  quantity    Decimal         @default(0) @db.Decimal(14, 3)
-  reorderLevel Decimal        @default(0) @db.Decimal(14, 3)
-  warehouse   Warehouse       @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
-  product     Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
-  movements   StockMovement[]
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
+  warehouseId  String          @db.Uuid
+  productId    String          @db.Uuid
+  quantity     Decimal         @default(0) @db.Decimal(14, 3)
+  reorderLevel Decimal         @default(0) @db.Decimal(14, 3)
+  warehouse    Warehouse       @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  product      Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  movements    StockMovement[]
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
 
   @@id([warehouseId, productId])
   @@index([productId])
