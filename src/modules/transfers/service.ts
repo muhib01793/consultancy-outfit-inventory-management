@@ -324,6 +324,9 @@ export async function receiveTransfer(
     throw new TransferReferenceError("Idempotency-Key header must contain 8-32 characters.");
   }
   return prisma.$transaction(async (transaction) => {
+    await transaction.$queryRaw`
+      SELECT pg_advisory_xact_lock(hashtext(${id})::bigint) IS NULL AS acquired
+    `;
     const transfer = await transaction.stockTransfer.findUnique({
       where: { id },
       select: {
