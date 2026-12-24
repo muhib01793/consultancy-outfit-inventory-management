@@ -1,6 +1,6 @@
 # Consultancy Outfit Inventory Management System
 
-Enterprise inventory management for centralized and branch-level operations. The project currently includes a read-only dashboard preview; operational modules are still being implemented.
+Enterprise inventory management for centralized and branch-level operations. The project currently includes a read-only dashboard and API-only CRUD for categories, products, branches, and warehouses. Authentication, management pages, inventory workflows, and other operational modules are still being implemented.
 
 ## Planned capabilities
 
@@ -18,6 +18,8 @@ Enterprise inventory management for centralized and branch-level operations. The
 ## Project status
 
 See [docs/phase.md](./docs/phase.md) for phase status and acceptance criteria. The dashboard reads live counts and stock activity from the existing Prisma schema. Authentication, RBAC, branch-level access control, and stock-changing workflows are not implemented; do not expose this company-wide dashboard in production until those controls are in place.
+
+See the [project audit](./PROJECT_AUDIT.md) for the verified implementation and database snapshot, and the [implementation roadmap](./IMPLEMENTATION_ROADMAP.md) for the remaining delivery phases.
 
 ## Local setup
 
