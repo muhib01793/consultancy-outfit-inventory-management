@@ -3,6 +3,45 @@ generator client {
   output   = "../src/generated/prisma"
 }
 
+model StockTransfer {
+  id                     String              @id @default(uuid()) @db.Uuid
+  reference              String              @unique @db.VarChar(48)
+  sourceWarehouseId      String              @db.Uuid
+  destinationWarehouseId String              @db.Uuid
+  status                 StockTransferStatus @default(REQUESTED)
+  reason                 String              @db.VarChar(500)
+  rejectionReason        String?             @db.VarChar(500)
+  createdById            String              @db.Uuid
+  approvedById           String?             @db.Uuid
+  rejectedById           String?             @db.Uuid
+  dispatchedAt           DateTime?
+  completedAt            DateTime?
+  items                  StockTransferItem[]
+  sourceWarehouse        Warehouse           @relation("TransferSourceWarehouse", fields: [sourceWarehouseId], references: [id], onDelete: Restrict)
+  destinationWarehouse   Warehouse           @relation("TransferDestinationWarehouse", fields: [destinationWarehouseId], references: [id], onDelete: Restrict)
+  createdBy              User                @relation("TransferCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  approvedBy             User?               @relation("TransferApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  rejectedBy             User?               @relation("TransferRejector", fields: [rejectedById], references: [id], onDelete: SetNull)
+  createdAt              DateTime            @default(now())
+  updatedAt              DateTime            @updatedAt
+
+  @@index([sourceWarehouseId, status, createdAt])
+  @@index([destinationWarehouseId, status, createdAt])
+}
+
+model StockTransferItem {
+  transferId        String        @db.Uuid
+  productId         String        @db.Uuid
+  requestedQuantity Decimal       @db.Decimal(14, 3)
+  shippedQuantity   Decimal       @default(0) @db.Decimal(14, 3)
+  receivedQuantity  Decimal       @default(0) @db.Decimal(14, 3)
+  transfer          StockTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+  product           Product       @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@id([transferId, productId])
+  @@index([productId])
+}
+
 datasource db {
   provider = "postgresql"
 }
@@ -18,6 +57,16 @@ enum StockMovementType {
   DAMAGE
 }
 
+enum StockTransferStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  IN_TRANSIT
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
 model Branch {
   id              String       @id @default(uuid()) @db.Uuid
   code            String       @unique @db.VarChar(32)
@@ -30,15 +79,17 @@ model Branch {
 }
 
 model Warehouse {
-  id              String          @id @default(uuid()) @db.Uuid
-  branchId        String          @db.Uuid
-  name            String          @db.VarChar(160)
-  isActive        Boolean         @default(true)
-  branch          Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  inventory       Inventory[]
-  userAssignments UserWarehouse[]
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
+  id                String          @id @default(uuid()) @db.Uuid
+  branchId          String          @db.Uuid
+  name              String          @db.VarChar(160)
+  isActive          Boolean         @default(true)
+  branch            Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  inventory         Inventory[]
+  userAssignments   UserWarehouse[]
+  outgoingTransfers StockTransfer[] @relation("TransferSourceWarehouse")
+  incomingTransfers StockTransfer[] @relation("TransferDestinationWarehouse")
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
 
   @@unique([branchId, name])
   @@index([branchId, isActive])
@@ -57,18 +108,19 @@ model Category {
 }
 
 model Product {
-  id          String      @id @default(uuid()) @db.Uuid
-  sku         String      @unique @db.VarChar(64)
-  name        String      @db.VarChar(200)
-  categoryId  String?     @db.Uuid
-  brand       String?     @db.VarChar(120)
-  description String?     @db.VarChar(1000)
-  unit        String      @default("pcs") @db.VarChar(24)
-  isActive    Boolean     @default(true)
-  category    Category?   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  inventory   Inventory[]
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+  id            String              @id @default(uuid()) @db.Uuid
+  sku           String              @unique @db.VarChar(64)
+  name          String              @db.VarChar(200)
+  categoryId    String?             @db.Uuid
+  brand         String?             @db.VarChar(120)
+  description   String?             @db.VarChar(1000)
+  unit          String              @default("pcs") @db.VarChar(24)
+  isActive      Boolean             @default(true)
+  category      Category?           @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  inventory     Inventory[]
+  transferItems StockTransferItem[]
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
 
   @@index([categoryId, isActive])
   @@index([isActive])
@@ -121,6 +173,9 @@ model User {
   branchAssignments    UserBranch[]
   warehouseAssignments UserWarehouse[]
   stockMovements       StockMovement[]
+  createdTransfers     StockTransfer[] @relation("TransferCreator")
+  approvedTransfers    StockTransfer[] @relation("TransferApprover")
+  rejectedTransfers    StockTransfer[] @relation("TransferRejector")
   createdAt            DateTime        @default(now())
   updatedAt            DateTime        @updatedAt
 
