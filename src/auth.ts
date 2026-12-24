@@ -48,7 +48,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           if (user && user.isActive && (user.lockedUntil === null || user.lockedUntil <= now)) {
             await prisma.$transaction(async (transaction) => {
               await transaction.$queryRaw`
-                SELECT pg_advisory_xact_lock(hashtext(${user.id})::bigint)
+                SELECT pg_advisory_xact_lock(hashtext(${user.id})::bigint) IS NULL AS acquired
               `;
               const latest = await transaction.user.findUnique({
                 where: { id: user.id },
