@@ -1,4 +1,9 @@
 
+import { NextRequest, NextResponse } from "next/server";
+import { ZodError } from "zod";
+
+import { updateCategorySchema } from "@/modules/categories/schemas";
+
 import {
   CategoryConflictError,
   CategoryNotFoundError,
@@ -11,9 +16,7 @@ type RouteContext = {
 };
 
 function isValidId(id: string): boolean {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-    id,
-  );
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 }
 
 // GET /api/categories/[id]
