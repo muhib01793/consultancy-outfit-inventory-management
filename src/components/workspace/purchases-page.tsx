@@ -33,11 +33,9 @@ export default function PurchasesPage({
   const [form, setForm] = useState({
     supplierId: "",
     warehouseId: "",
-    productId: "",
-    quantity: "",
-    unitCost: "",
     notes: "",
   });
+  const [lineItems, setLineItems] = useState([{ productId: "", quantity: "", unitCost: "" }]);
   const [receiptQuantities, setReceiptQuantities] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -108,13 +106,14 @@ export default function PurchasesPage({
           supplierId: form.supplierId,
           warehouseId: form.warehouseId,
           notes: form.notes || null,
-          items: [{ productId: form.productId, quantity: form.quantity, unitCost: form.unitCost }],
+          items: lineItems,
         }),
       });
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.message || "Unable to create purchase order.");
       setMessage(result.message);
-      setForm({ ...form, quantity: "", unitCost: "", notes: "" });
+      setForm({ ...form, notes: "" });
+      setLineItems([{ productId: "", quantity: "", unitCost: "" }]);
       await refresh();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to create purchase order.");
@@ -165,6 +164,12 @@ export default function PurchasesPage({
     }
   }
 
+  function updateLineItem(index: number, key: "productId" | "quantity" | "unitCost", value: string) {
+    setLineItems((current) => current.map((item, itemIndex) =>
+      itemIndex === index ? { ...item, [key]: value } : item,
+    ));
+  }
+
   return (
     <div className="space-y-6">
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -188,8 +193,14 @@ export default function PurchasesPage({
           <form className="mt-4 space-y-3.5" onSubmit={createOrder}>
             <label className="block text-xs font-medium text-slate-700">Supplier<select className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm" onChange={(event) => setForm({ ...form, supplierId: event.target.value })} required value={form.supplierId}><option value="">Select supplier</option>{suppliers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
             <label className="block text-xs font-medium text-slate-700">Receiving warehouse<select className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm" onChange={(event) => setForm({ ...form, warehouseId: event.target.value })} required value={form.warehouseId}><option value="">Select warehouse</option>{warehouses.map((item) => <option key={item.id} value={item.id}>{item.name}{item.branch ? ` — ${item.branch.name}` : ""}</option>)}</select></label>
-            <label className="block text-xs font-medium text-slate-700">Product<select className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm" onChange={(event) => setForm({ ...form, productId: event.target.value })} required value={form.productId}><option value="">Select product</option>{products.map((item) => <option key={item.id} value={item.id}>{item.sku} — {item.name}</option>)}</select></label>
-            <div className="grid grid-cols-2 gap-3"><label className="block text-xs font-medium text-slate-700">Quantity<input className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm" inputMode="decimal" onChange={(event) => setForm({ ...form, quantity: event.target.value })} required value={form.quantity} /></label><label className="block text-xs font-medium text-slate-700">Unit cost<input className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm" inputMode="decimal" onChange={(event) => setForm({ ...form, unitCost: event.target.value })} required value={form.unitCost} /></label></div>
+            <div className="space-y-3">
+              {lineItems.map((item, index) => <div className="rounded-xl border border-slate-200 p-3" key={index}>
+                <div className="mb-3 flex items-center justify-between"><p className="text-xs font-semibold text-slate-700">Line item {index + 1}</p>{lineItems.length > 1 && <button className="text-xs font-medium text-rose-600" onClick={() => setLineItems((current) => current.filter((_, itemIndex) => itemIndex !== index))} type="button">Remove</button>}</div>
+                <label className="block text-xs font-medium text-slate-700">Product<select className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm" onChange={(event) => updateLineItem(index, "productId", event.target.value)} required value={item.productId}><option value="">Select product</option>{products.map((product) => <option disabled={lineItems.some((selected, selectedIndex) => selectedIndex !== index && selected.productId === product.id)} key={product.id} value={product.id}>{product.sku} — {product.name}</option>)}</select></label>
+                <div className="mt-3 grid grid-cols-2 gap-3"><label className="block text-xs font-medium text-slate-700">Quantity<input className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm" inputMode="decimal" onChange={(event) => updateLineItem(index, "quantity", event.target.value)} required value={item.quantity} /></label><label className="block text-xs font-medium text-slate-700">Unit cost<input className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm" inputMode="decimal" onChange={(event) => updateLineItem(index, "unitCost", event.target.value)} required value={item.unitCost} /></label></div>
+              </div>)}
+              {lineItems.length < 100 && <button className="text-xs font-semibold text-emerald-700 hover:text-emerald-900" onClick={() => setLineItems((current) => [...current, { productId: "", quantity: "", unitCost: "" }])} type="button">+ Add another product</button>}
+            </div>
             <label className="block text-xs font-medium text-slate-700">Notes<input className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm" maxLength={500} onChange={(event) => setForm({ ...form, notes: event.target.value })} value={form.notes} /></label>
             <button className="h-10 w-full rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60" disabled={saving || !products.length || !suppliers.length || !warehouses.length} type="submit">{saving ? "Creating..." : "Create draft order"}</button>
           </form>

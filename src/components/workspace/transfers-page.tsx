@@ -36,10 +36,9 @@ export default function TransfersPage({
   const [form, setForm] = useState({
     sourceWarehouseId: "",
     destinationWarehouseId: "",
-    productId: "",
-    quantity: "",
     reason: "",
   });
+  const [lineItems, setLineItems] = useState([{ productId: "", quantity: "" }]);
   const [receiveQuantities, setReceiveQuantities] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -109,13 +108,14 @@ export default function TransfersPage({
           sourceWarehouseId: form.sourceWarehouseId,
           destinationWarehouseId: form.destinationWarehouseId,
           reason: form.reason,
-          items: [{ productId: form.productId, quantity: form.quantity }],
+          items: lineItems,
         }),
       });
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.message || "Unable to create transfer.");
       setMessage(result.message);
-      setForm({ ...form, quantity: "", reason: "" });
+      setForm({ ...form, reason: "" });
+      setLineItems([{ productId: "", quantity: "" }]);
       await refresh();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to create transfer.");
@@ -164,6 +164,12 @@ export default function TransfersPage({
     }
   }
 
+  function updateLineItem(index: number, key: "productId" | "quantity", value: string) {
+    setLineItems((current) => current.map((item, itemIndex) =>
+      itemIndex === index ? { ...item, [key]: value } : item,
+    ));
+  }
+
   return (
     <div className="space-y-6">
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><h2 className="text-base font-semibold text-slate-900">Stock transfers</h2><p className="mt-1 text-sm text-slate-500">Request, approve, dispatch, and receive stock between assigned warehouses.</p></section>
@@ -184,8 +190,14 @@ export default function TransfersPage({
           <form className="mt-4 space-y-3.5" onSubmit={createTransfer}>
             <label className="block text-xs font-medium text-slate-700">From warehouse<select className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm" onChange={(event) => setForm({ ...form, sourceWarehouseId: event.target.value })} required value={form.sourceWarehouseId}><option value="">Select source</option>{warehouses.map((item) => <option key={item.id} value={item.id}>{item.name}{item.branch ? ` — ${item.branch.name}` : ""}</option>)}</select></label>
             <label className="block text-xs font-medium text-slate-700">To warehouse<select className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm" onChange={(event) => setForm({ ...form, destinationWarehouseId: event.target.value })} required value={form.destinationWarehouseId}><option value="">Select destination</option>{warehouses.filter((item) => item.id !== form.sourceWarehouseId).map((item) => <option key={item.id} value={item.id}>{item.name}{item.branch ? ` — ${item.branch.name}` : ""}</option>)}</select></label>
-            <label className="block text-xs font-medium text-slate-700">Product<select className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm" onChange={(event) => setForm({ ...form, productId: event.target.value })} required value={form.productId}><option value="">Select product</option>{products.map((item) => <option key={item.id} value={item.id}>{item.sku} — {item.name}</option>)}</select></label>
-            <label className="block text-xs font-medium text-slate-700">Quantity<input className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm" inputMode="decimal" onChange={(event) => setForm({ ...form, quantity: event.target.value })} required value={form.quantity} /></label>
+            <div className="space-y-3">
+              {lineItems.map((item, index) => <div className="rounded-xl border border-slate-200 p-3" key={index}>
+                <div className="mb-3 flex items-center justify-between"><p className="text-xs font-semibold text-slate-700">Line item {index + 1}</p>{lineItems.length > 1 && <button className="text-xs font-medium text-rose-600" onClick={() => setLineItems((current) => current.filter((_, itemIndex) => itemIndex !== index))} type="button">Remove</button>}</div>
+                <label className="block text-xs font-medium text-slate-700">Product<select className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm" onChange={(event) => updateLineItem(index, "productId", event.target.value)} required value={item.productId}><option value="">Select product</option>{products.map((product) => <option disabled={lineItems.some((selected, selectedIndex) => selectedIndex !== index && selected.productId === product.id)} key={product.id} value={product.id}>{product.sku} — {product.name}</option>)}</select></label>
+                <label className="mt-3 block text-xs font-medium text-slate-700">Quantity<input className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm" inputMode="decimal" onChange={(event) => updateLineItem(index, "quantity", event.target.value)} required value={item.quantity} /></label>
+              </div>)}
+              {lineItems.length < 100 && <button className="text-xs font-semibold text-emerald-700 hover:text-emerald-900" onClick={() => setLineItems((current) => [...current, { productId: "", quantity: "" }])} type="button">+ Add another product</button>}
+            </div>
             <label className="block text-xs font-medium text-slate-700">Reason<input className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm" maxLength={500} onChange={(event) => setForm({ ...form, reason: event.target.value })} required value={form.reason} /></label>
             <button className="h-10 w-full rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60" disabled={saving || !products.length || warehouses.length < 2} type="submit">{saving ? "Creating..." : "Create transfer request"}</button>
           </form>
