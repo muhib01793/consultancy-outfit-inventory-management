@@ -560,11 +560,6 @@ export default async function DashboardContent({
             )}
           </Panel>
         </div>
-
-        <p className="text-center text-[11px] text-slate-400">
-          Dashboard totals reflect the current database. User authentication and
-          branch-specific access controls are not yet configured.
-        </p>
       </div>
   );
 }
