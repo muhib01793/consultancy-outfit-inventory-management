@@ -2,7 +2,7 @@
 
 ## Overall status
 
-Phase 1 planning artifacts are established. A read-only dashboard now queries the current Product, Branch, Warehouse, Inventory, and StockMovement models. Authentication, branch-level authorization, and stock-changing operations are not implemented, so this dashboard is not production-ready.
+The [project audit](../PROJECT_AUDIT.md) and [implementation roadmap](../IMPLEMENTATION_ROADMAP.md) reflect the current repository. A read-only dashboard and API-only CRUD for categories, products, branches, and warehouses exist. Authentication, branch-level authorization, operational pages, and stock-changing workflows are not implemented, so the application is not production-ready.
 
 ## Phase 1 — Planning and architecture
 
@@ -24,7 +24,7 @@ Phase 1 planning artifacts are established. A read-only dashboard now queries th
 - [x] Generate an initial versioned PostgreSQL migration offline.
 - [x] Add a read-only dashboard preview using the existing database schema.
 - [ ] Add focused automated tests as domain behavior is introduced.
-- [ ] Apply and verify the initial Prisma migration against a PostgreSQL instance.
+- [x] Apply and verify both existing Prisma migrations against the configured PostgreSQL database.
 - [ ] Establish shared validation, response, error, and database patterns.
 - Acceptance: clean install, lint, type check, tests, and production build pass; no secret values are committed.
 
@@ -34,15 +34,15 @@ Phase 1 planning artifacts are established. A read-only dashboard now queries th
 
 ## Phase 4 — Company, branches, and warehouses
 
-**Status: Not started.** Implement company settings, branch lifecycle, employees, warehouses, and location management; verify cross-branch isolation.
+**Status: Partial (API only).** Branch and warehouse list/detail/create/update endpoints exist. Management pages, company settings, employees, warehouse locations, authorization, consistent API hardening, and tests remain.
 
 ## Phase 5 — Product catalog
 
-**Status: Not started.** Implement products, categories, brands, units, SKU/barcode uniqueness, search, filters, and pagination.
+**Status: Partial (API only).** Product and category list/detail/create/update endpoints exist, including SKU/category validation and basic search/filter/pagination. Management pages, movement history, inventory views, brands/units, comprehensive query validation, authorization, and tests remain.
 
 ## Phase 6 — Inventory ledger
 
-**Status: Not started.** Implement balances, receives, issues, adjustments, returns/damage, valuation, low-stock alerts, concurrency protection, and immutable movement history.
+**Status: Schema only.** Inventory balances, reorder levels, and stock movement models/constraints exist, but no inventory API or stock-changing service exists. Implement transactional ledger operations, concurrency/idempotency protection, and tests before allowing quantity changes.
 
 ## Phase 7 — Stock transfers
 

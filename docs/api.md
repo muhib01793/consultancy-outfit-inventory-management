@@ -2,34 +2,37 @@
 
 ## Status
 
-This document defines the initial API conventions. Category routes are implemented; other listed routes may still be planned or in progress.
+The API currently has resource handlers for categories, products, branches, and warehouses. These endpoints are not authenticated or branch-scoped and must not be exposed to untrusted networks. Inventory, authentication, transfer, supplier, purchase, user, notification, and reporting routes are not implemented.
 
 ## Design
 
 Use Next.js Route Handlers under `/api`. Resource collections use plural nouns; workflow transitions use explicit action endpoints. The target policy is to authenticate the session, validate input with Zod, check permissions and branch scope on the server, and delegate business rules to an application service.
 
-The current category handlers do not yet enforce authentication or branch authorization. Do not expose them or the application to untrusted networks until those controls are implemented.
+No current handler enforces authentication, authorization, or branch access. Keep the application on a trusted development network until those controls are implemented and covered by tests.
 
-Implemented category routes:
+Implemented routes:
 
-- `GET /api/categories` — optional `search` (up to 100 characters), `page` (default 1, range 1–100000), `limit` (default 20, range 1–100), and `isActive` (`true` or `false`). Invalid query parameters return `400`.
-- `POST /api/categories`
-- `GET /api/categories/{id}`
-- `PATCH /api/categories/{id}`
+| Resource | Collection routes | Item routes | Notes |
+|---|---|---|---|
+| `/api/categories` | `GET`, `POST` | `GET`, `PATCH` | List accepts `search` (max 100 characters), `page` (1–100000), `limit` (1–100), and `isActive` (`true`/`false`); invalid query values return `400`. |
+| `/api/products` | `GET`, `POST` | `GET`, `PATCH` | List accepts `search`, `page`, `limit`, `categoryId`, and `isActive`. Invalid active filters return `400`; invalid page/limit values currently fall back or clamp instead of consistently returning `400`. |
+| `/api/branches` | `GET`, `POST` | `GET`, `PATCH` | List accepts `search`, `page`, `limit`, and `isActive`; invalid pagination or active filters return `400`. |
+| `/api/warehouses` | `GET`, `POST` | `GET`, `PATCH` | List accepts `search`, `page`, `limit`, `branchId`, and `isActive`; invalid pagination or active filters return `400`. |
 
-Other planned route families include:
+All four resources support updates through `PATCH`; `isActive` can be used to deactivate rather than delete. There are no `DELETE` handlers. These are API-only capabilities; management pages are not implemented.
+
+Planned route families include:
 
 - `/api/auth/*`
-- `/api/branches`
-- `/api/products`, `/api/brands`, `/api/units`
-- `/api/warehouses`, `/api/inventory`
+- `/api/brands`, `/api/units`
+- `/api/inventory`
 - `/api/transfers` and `/api/transfers/{id}/approve|reject|dispatch|receive`
 - `/api/suppliers`, `/api/purchases`, `/api/goods-receipts`
 - `/api/customers`, `/api/sales`, `/api/reports`
 
 ## Response shape
 
-The following is the target response convention. Current category routes wrap responses with `success`; list responses include `data` and `pagination`, while validation errors include `message` and `errors`.
+Current handlers wrap responses with `success`. List responses include `data` and `pagination`; single-resource responses include `data`; validation errors include `message` and `errors`. The following is a future normalized response convention, not the current response shape:
 
 Successful single-resource response:
 
@@ -62,7 +65,7 @@ Never return stack traces, secrets, or authorization details that disclose inacc
 
 ## Query rules
 
-List endpoints support bounded pagination and documented filters. The server applies branch authorization constraints before returning data; a `branchId` filter can narrow access but cannot expand it. Sort fields are allow-listed. Mutating stock/financial operations accept an idempotency key and use transactional service logic.
+Planned list endpoints must support bounded pagination and documented filters. Once authorization is implemented, the server must apply branch scope before returning data; a `branchId` filter may narrow access but must never expand it. Sort fields must be allow-listed. Stock/financial mutations must accept an idempotency key and use transactional service logic.
 
 ## Documentation and tests
 
