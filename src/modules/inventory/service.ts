@@ -1,6 +1,7 @@
 import "server-only";
 
 import { Prisma, StockMovementType } from "@/generated/prisma/client";
+import { writeAuditLog } from "@/lib/audit/write";
 import { prisma } from "@/lib/database/prisma";
 import type {
   CreateStockMovementInput,
@@ -426,6 +427,19 @@ export async function createStockMovement(
           reference: true,
           actorId: true,
           createdAt: true,
+        },
+      });
+      await writeAuditLog(transaction, {
+        actorId,
+        action: "inventory.movement.create",
+        entityType: "StockMovement",
+        entityId: movement.id,
+        details: {
+          type: input.type,
+          warehouseId: input.warehouseId,
+          productId: input.productId,
+          quantityDelta: delta.toString(),
+          reference: input.reference || null,
         },
       });
       return { movement, replayed: false };

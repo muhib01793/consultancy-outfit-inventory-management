@@ -93,6 +93,21 @@ model PurchaseOrderItem {
   @@index([productId])
 }
 
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @db.Uuid
+  action     String   @db.VarChar(100)
+  entityType String   @db.VarChar(64)
+  entityId   String   @db.VarChar(128)
+  details    Json?
+  createdAt  DateTime @default(now())
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([entityType, entityId, createdAt])
+  @@index([actorId, createdAt])
+}
+
 datasource db {
   provider = "postgresql"
 }
@@ -238,6 +253,7 @@ model User {
   approvedTransfers     StockTransfer[] @relation("TransferApprover")
   rejectedTransfers     StockTransfer[] @relation("TransferRejector")
   createdPurchaseOrders PurchaseOrder[]
+  auditLogs             AuditLog[]
   createdAt             DateTime        @default(now())
   updatedAt             DateTime        @updatedAt
 

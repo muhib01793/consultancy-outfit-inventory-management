@@ -2,6 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@/generated/prisma/client";
+import { writeAuditLog } from "@/lib/audit/write";
 import { prisma } from "@/lib/database/prisma";
 import type {
   CreateTransferInput,
@@ -197,6 +198,17 @@ export async function createTransfer(input: CreateTransferInput, actorId: string
         },
         select: transferSelect,
       });
+      await writeAuditLog(transaction, {
+        actorId,
+        action: "transfer.create",
+        entityType: "StockTransfer",
+        entityId: transfer.id,
+        details: {
+          reference: transfer.reference,
+          sourceWarehouseId: input.sourceWarehouseId,
+          destinationWarehouseId: input.destinationWarehouseId,
+        },
+      });
       return serializeTransfer(transfer);
     });
   } catch (error) {
@@ -235,6 +247,13 @@ export async function decideTransfer(
     const updated = await transaction.stockTransfer.findUniqueOrThrow({
       where: { id },
       ...transferDetails,
+    });
+    await writeAuditLog(transaction, {
+      actorId,
+      action: `transfer.${decision}`,
+      entityType: "StockTransfer",
+      entityId: id,
+      details: { status: updated.status, rejectionReason: reason ?? null },
     });
     return serializeTransfer(updated);
   });
@@ -309,6 +328,13 @@ export async function dispatchTransfer(id: string, actorId: string) {
     const updated = await transaction.stockTransfer.findUniqueOrThrow({
       where: { id },
       ...transferDetails,
+    });
+    await writeAuditLog(transaction, {
+      actorId,
+      action: "transfer.dispatch",
+      entityType: "StockTransfer",
+      entityId: id,
+      details: { reference: transfer.reference, itemCount: transfer.items.length },
     });
     return { transfer: serializeTransfer(updated), replayed: false };
   });
@@ -435,6 +461,20 @@ export async function receiveTransfer(
         ...(complete && { completedAt: new Date() }),
       },
       ...transferDetails,
+    });
+    await writeAuditLog(transaction, {
+      actorId,
+      action: "transfer.receive",
+      entityType: "StockTransfer",
+      entityId: id,
+      details: {
+        reference: transfer.reference,
+        receivedItems: requestedItems.map((item) => ({
+          productId: item.productId,
+          quantity: item.quantity.toString(),
+        })),
+        status: updated.status,
+      },
     });
     return { transfer: serializeTransfer(updated), replayed: false };
   });

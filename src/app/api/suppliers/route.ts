@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
-    const supplier = await createSupplier(validation.data);
+    const supplier = await createSupplier(validation.data, access.user!.id);
     return NextResponse.json(
       { success: true, message: "Supplier created.", data: supplier },
       { status: 201 },

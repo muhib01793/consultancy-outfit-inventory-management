@@ -2,6 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@/generated/prisma/client";
+import { writeAuditLog } from "@/lib/audit/write";
 import { prisma } from "@/lib/database/prisma";
 import type {
   CreatePurchaseOrderInput,
@@ -154,29 +155,47 @@ export async function createPurchaseOrder(input: CreatePurchaseOrderInput, actor
 
   const id = randomUUID();
   const reference = `PO-${id}`;
-  const order = await prisma.purchaseOrder.create({
-    data: {
-      id,
-      reference,
-      supplierId: input.supplierId,
-      warehouseId: input.warehouseId,
-      notes: input.notes,
-      expectedAt: input.expectedAt ? new Date(input.expectedAt) : null,
-      createdById: actorId,
-      items: {
-        create: input.items.map((item) => ({
-          productId: item.productId,
-          orderedQuantity: new Prisma.Decimal(item.quantity),
-          unitCost: new Prisma.Decimal(item.unitCost),
-        })),
+  return prisma.$transaction(async (transaction) => {
+    const order = await transaction.purchaseOrder.create({
+      data: {
+        id,
+        reference,
+        supplierId: input.supplierId,
+        warehouseId: input.warehouseId,
+        notes: input.notes,
+        expectedAt: input.expectedAt ? new Date(input.expectedAt) : null,
+        createdById: actorId,
+        items: {
+          create: input.items.map((item) => ({
+            productId: item.productId,
+            orderedQuantity: new Prisma.Decimal(item.quantity),
+            unitCost: new Prisma.Decimal(item.unitCost),
+          })),
+        },
       },
-    },
-    ...orderDetails,
+      ...orderDetails,
+    });
+    await writeAuditLog(transaction, {
+      actorId,
+      action: "purchase.create",
+      entityType: "PurchaseOrder",
+      entityId: order.id,
+      details: {
+        reference: order.reference,
+        supplierId: input.supplierId,
+        warehouseId: input.warehouseId,
+        itemCount: input.items.length,
+      },
+    });
+    return serializeOrder(order);
   });
-  return serializeOrder(order);
 }
 
-export async function updatePurchaseOrderStatus(id: string, status: "ORDERED" | "CANCELLED") {
+export async function updatePurchaseOrderStatus(
+  id: string,
+  status: "ORDERED" | "CANCELLED",
+  actorId: string,
+) {
   return prisma.$transaction(async (transaction) => {
     const order = await transaction.purchaseOrder.findUnique({
       where: { id },
@@ -194,7 +213,18 @@ export async function updatePurchaseOrderStatus(id: string, status: "ORDERED" | 
       data: { status, ...(status === "ORDERED" && { orderedAt: new Date() }) },
     });
     if (!updated.count) throw new PurchaseOrderConflictError("Purchase order status changed; reload and try again.");
-    return serializeOrder(await transaction.purchaseOrder.findUniqueOrThrow({ where: { id }, ...orderDetails }));
+    const updatedOrder = await transaction.purchaseOrder.findUniqueOrThrow({
+      where: { id },
+      ...orderDetails,
+    });
+    await writeAuditLog(transaction, {
+      actorId,
+      action: `purchase.${status.toLowerCase()}`,
+      entityType: "PurchaseOrder",
+      entityId: id,
+      details: { reference: updatedOrder.reference, status },
+    });
+    return serializeOrder(updatedOrder);
   });
 }
 
@@ -285,6 +315,20 @@ export async function receivePurchaseOrder(
           ...(complete && { receivedAt: new Date() }),
         },
         ...orderDetails,
+      });
+      await writeAuditLog(transaction, {
+        actorId,
+        action: "purchase.receive",
+        entityType: "PurchaseOrder",
+        entityId: id,
+        details: {
+          reference: order.reference,
+          receivedItems: requested.map((item) => ({
+            productId: item.productId,
+            quantity: item.quantity.toString(),
+          })),
+          status: updated.status,
+        },
       });
       return { order: serializeOrder(updated), replayed: false };
     });

@@ -59,7 +59,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     return NextResponse.json({
       success: true,
       message: "Supplier updated.",
-      data: await updateSupplier(id, validation.data),
+      data: await updateSupplier(id, validation.data, access.user!.id),
     });
   } catch (error) {
     if (error instanceof SupplierNotFoundError) {

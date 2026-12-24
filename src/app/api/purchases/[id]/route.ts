@@ -66,7 +66,11 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         { status: 400 },
       );
     }
-    const order = await updatePurchaseOrderStatus(id, validation.data.status);
+    const order = await updatePurchaseOrderStatus(
+      id,
+      validation.data.status,
+      access.user!.id,
+    );
     return NextResponse.json({ success: true, message: "Purchase order status updated.", data: order });
   } catch (error) {
     if (error instanceof PurchaseOrderNotFoundError) {

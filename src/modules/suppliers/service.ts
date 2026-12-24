@@ -1,6 +1,7 @@
 import "server-only";
 
 import { Prisma } from "@/generated/prisma/client";
+import { writeAuditLog } from "@/lib/audit/write";
 import { prisma } from "@/lib/database/prisma";
 import type {
   SupplierInput,
@@ -79,25 +80,49 @@ export async function getSupplier(id: string) {
   return supplier;
 }
 
-export async function createSupplier(input: SupplierInput) {
-  return prisma.supplier.create({
-    data: {
-      ...input,
-      email: normalizeEmail(input.email),
-    },
-    select: supplierSelect,
+export async function createSupplier(input: SupplierInput, actorId: string) {
+  return prisma.$transaction(async (transaction) => {
+    const supplier = await transaction.supplier.create({
+      data: {
+        ...input,
+        email: normalizeEmail(input.email),
+      },
+      select: supplierSelect,
+    });
+    await writeAuditLog(transaction, {
+      actorId,
+      action: "supplier.create",
+      entityType: "Supplier",
+      entityId: supplier.id,
+      details: { name: supplier.name },
+    });
+    return supplier;
   });
 }
 
-export async function updateSupplier(id: string, input: SupplierUpdate) {
+export async function updateSupplier(
+  id: string,
+  input: SupplierUpdate,
+  actorId: string,
+) {
   try {
-    return await prisma.supplier.update({
-      where: { id },
-      data: {
-        ...input,
-        ...(input.email !== undefined && { email: normalizeEmail(input.email) }),
-      },
-      select: supplierSelect,
+    return await prisma.$transaction(async (transaction) => {
+      const supplier = await transaction.supplier.update({
+        where: { id },
+        data: {
+          ...input,
+          ...(input.email !== undefined && { email: normalizeEmail(input.email) }),
+        },
+        select: supplierSelect,
+      });
+      await writeAuditLog(transaction, {
+        actorId,
+        action: "supplier.update",
+        entityType: "Supplier",
+        entityId: supplier.id,
+        details: { fields: Object.keys(input) },
+      });
+      return supplier;
     });
   } catch (error) {
     if (isRecordNotFound(error)) throw new SupplierNotFoundError();
