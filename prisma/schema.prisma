@@ -97,12 +97,15 @@ model StockMovement {
   quantityDelta  Decimal           @db.Decimal(14, 3)
   reason         String?           @db.VarChar(500)
   reference      String?           @db.VarChar(128)
+  actorId        String?           @db.Uuid
   idempotencyKey String?           @unique @db.VarChar(128)
   inventory      Inventory         @relation(fields: [warehouseId, productId], references: [warehouseId, productId], onDelete: Restrict)
+  actor          User?             @relation(fields: [actorId], references: [id], onDelete: SetNull)
   createdAt      DateTime          @default(now())
 
   @@index([warehouseId, createdAt])
   @@index([productId, createdAt])
+  @@index([actorId, createdAt])
 }
 
 model User {
@@ -117,6 +120,7 @@ model User {
   roles                UserRole[]
   branchAssignments    UserBranch[]
   warehouseAssignments UserWarehouse[]
+  stockMovements       StockMovement[]
   createdAt            DateTime        @default(now())
   updatedAt            DateTime        @updatedAt
 
