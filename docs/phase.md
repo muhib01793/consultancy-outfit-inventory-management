@@ -2,7 +2,7 @@
 
 ## Overall status
 
-Phase 1 planning artifacts are established. The workspace began empty and is not connected to a Git repository. The system has no implemented authentication, database-backed operations, or production-ready workflows.
+Phase 1 planning artifacts are established. A read-only dashboard now queries the current Product, Branch, Warehouse, Inventory, and StockMovement models. Authentication, branch-level authorization, and stock-changing operations are not implemented, so this dashboard is not production-ready.
 
 ## Phase 1 — Planning and architecture
 
@@ -22,6 +22,7 @@ Phase 1 planning artifacts are established. The workspace began empty and is not
 - [x] Configure Prisma and document the PostgreSQL environment contract.
 - [x] Add lint/type-check/build scripts and CI checks.
 - [x] Generate an initial versioned PostgreSQL migration offline.
+- [x] Add a read-only dashboard preview using the existing database schema.
 - [ ] Add focused automated tests as domain behavior is introduced.
 - [ ] Apply and verify the initial Prisma migration against a PostgreSQL instance.
 - [ ] Establish shared validation, response, error, and database patterns.
@@ -57,7 +58,7 @@ Phase 1 planning artifacts are established. The workspace began empty and is not
 
 ## Phase 10 — Reports and analytics
 
-**Status: Not started.** Implement authorized dashboards/reports, date and branch filters, pagination, and CSV/PDF export as validated requirements.
+**Status: Dashboard preview only.** The current home page shows schema-backed counts, stock quantity, movement summaries, and branch/warehouse overviews. Authorized reports, date filters, pagination, and CSV/PDF exports are not implemented.
 
 ## Phase 11 — Notifications and audit
 

@@ -1,6 +1,6 @@
 # Consultancy Outfit Inventory Management System
 
-Enterprise inventory management for centralized and branch-level operations. This repository is at the planning and foundation stage; operational modules are not implemented yet.
+Enterprise inventory management for centralized and branch-level operations. The project currently includes a read-only dashboard preview; operational modules are still being implemented.
 
 ## Planned capabilities
 
@@ -17,7 +17,7 @@ Enterprise inventory management for centralized and branch-level operations. Thi
 
 ## Project status
 
-See [docs/phase.md](./docs/phase.md) for phase status and acceptance criteria. Phase 1 planning artifacts are documented; no production workflows or database-backed features should be considered complete.
+See [docs/phase.md](./docs/phase.md) for phase status and acceptance criteria. The dashboard reads live counts and stock activity from the existing Prisma schema. Authentication, RBAC, branch-level access control, and stock-changing workflows are not implemented; do not expose this company-wide dashboard in production until those controls are in place.
 
 ## Local setup
 
@@ -29,7 +29,7 @@ Requirements: Node.js 20.9 or newer and PostgreSQL.
 4. Apply development migrations with `npm run db:migrate`.
 5. Start the development server with `npm run dev`.
 
-The initial Prisma schema is a foundation and has not yet been migrated against a live database. Authentication and business workflows are not implemented. Never put real credentials in source control.
+Authentication and business workflows are not implemented. Never put real credentials in source control.
 
 Quality checks: `npm run lint`, `npm run typecheck`, and `npm run build`.
 

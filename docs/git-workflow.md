@@ -2,7 +2,7 @@
 
 ## Repository status
 
-The current workspace does not have a Git repository or configured remote. No branch, commit, push, or GitHub repository has been created. Obtain the intended repository URL and authorization before connecting or publishing this work.
+The workspace is on the `feature/dashboard` branch. The configured remote has not been verified for this task; do not push until its destination and authorization are confirmed.
 
 ## Branch model
 
