@@ -25,7 +25,7 @@ const navigation: {
   { label: "Suppliers", icon: "suppliers", href: "/suppliers", permission: "suppliers.read" },
   { label: "Purchases", icon: "purchases", href: "/purchases", permission: "purchases.read" },
   { label: "Reports & Analytics", icon: "reports", href: "/reports", permission: "reports.read" },
-  { label: "Users & Roles", icon: "users" },
+  { label: "Users & Roles", icon: "users", href: "/users", superAdminOnly: true },
   { label: "Settings", icon: "settings" },
 ];
 
