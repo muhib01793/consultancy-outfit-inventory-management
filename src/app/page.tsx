@@ -35,7 +35,12 @@ async function ProtectedDashboard({
   }
 
   return (
-    <DashboardShell>
+    <DashboardShell
+      isSuperAdmin
+      permissionCodes={user.permissionCodes}
+      userEmail={user.email}
+      userName={user.name}
+    >
       <Suspense fallback={<DashboardSkeleton />}>
         <DashboardContent searchParams={searchParams} />
       </Suspense>

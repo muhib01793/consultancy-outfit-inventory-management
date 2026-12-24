@@ -10,18 +10,21 @@ import DashboardIcon, {
 const navigation: {
   label: string;
   icon: DashboardIconName;
-  href?: "/";
+  href?: string;
+  permission?: string;
+  superAdminOnly?: boolean;
 }[] = [
   { label: "Dashboard", icon: "dashboard", href: "/" },
+  { label: "Audit logs", icon: "activity", href: "/audit-logs", superAdminOnly: true },
   { label: "Products", icon: "products" },
   { label: "Categories", icon: "categories" },
-  { label: "Inventory", icon: "inventory" },
+  { label: "Inventory", icon: "inventory", href: "/inventory", permission: "inventory.read" },
   { label: "Warehouses", icon: "warehouses" },
   { label: "Branches", icon: "branches" },
   { label: "Stock Transfers", icon: "transfers" },
-  { label: "Suppliers", icon: "suppliers" },
+  { label: "Suppliers", icon: "suppliers", href: "/suppliers", permission: "suppliers.read" },
   { label: "Purchases", icon: "purchases" },
-  { label: "Reports & Analytics", icon: "reports" },
+  { label: "Reports & Analytics", icon: "reports", href: "/reports", permission: "reports.read" },
   { label: "Users & Roles", icon: "users" },
   { label: "Settings", icon: "settings" },
 ];
@@ -29,9 +32,15 @@ const navigation: {
 function Sidebar({
   onNavigate,
   onClose,
+  activeHref,
+  isSuperAdmin,
+  permissionCodes,
 }: {
   onNavigate: () => void;
   onClose: () => void;
+  activeHref: string;
+  isSuperAdmin: boolean;
+  permissionCodes: string[];
 }) {
   return (
     <div className="flex h-full flex-col bg-[#101b2d] text-slate-200">
@@ -66,32 +75,42 @@ function Sidebar({
           Workspace
         </p>
         <ul className="space-y-1">
-          {navigation.map((item) => {
-            return (
-              <li key={item.label}>
-                {item.href ? (
-                  <Link
-                    aria-current="page"
-                    className="flex items-center gap-3 rounded-lg bg-emerald-500/15 px-3 py-2.5 text-sm font-medium text-emerald-300 ring-1 ring-inset ring-emerald-400/15"
-                    href={item.href}
-                    onClick={onNavigate}
-                  >
-                    <DashboardIcon className="size-[18px]" name={item.icon} />
-                    <span>{item.label}</span>
-                  </Link>
-                ) : (
-                  <div
-                    aria-disabled="true"
-                    className="flex cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-400/75"
-                    title={`${item.label} is not available yet`}
-                  >
-                    <DashboardIcon className="size-[18px]" name={item.icon} />
-                    <span>{item.label}</span>
-                  </div>
-                )}
-              </li>
-            );
-          })}
+          {navigation
+            .filter((item) =>
+              item.superAdminOnly
+                ? isSuperAdmin
+                : !item.permission || isSuperAdmin || permissionCodes.includes(item.permission),
+            )
+            .map((item) => {
+              return (
+                <li key={item.label}>
+                  {item.href ? (
+                    <Link
+                      aria-current={activeHref === item.href ? "page" : undefined}
+                      className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium ${
+                        activeHref === item.href
+                          ? "bg-emerald-500/15 text-emerald-300 ring-1 ring-inset ring-emerald-400/15"
+                          : "text-slate-300 hover:bg-white/5 hover:text-white"
+                      }`}
+                      href={item.href}
+                      onClick={onNavigate}
+                    >
+                      <DashboardIcon className="size-[18px]" name={item.icon} />
+                      <span>{item.label}</span>
+                    </Link>
+                  ) : (
+                    <div
+                      aria-disabled="true"
+                      className="flex cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-400/75"
+                      title={`${item.label} is not available yet`}
+                    >
+                      <DashboardIcon className="size-[18px]" name={item.icon} />
+                      <span>{item.label}</span>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
         </ul>
       </nav>
 
@@ -99,10 +118,10 @@ function Sidebar({
         <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
           <div className="flex items-center gap-2 text-xs font-medium text-slate-200">
             <span className="size-2 rounded-full bg-emerald-400" />
-            Read-only dashboard
+            Connected workspace
           </div>
           <p className="mt-2 text-[11px] leading-5 text-slate-400">
-            Other modules will be enabled as their workflows are implemented.
+            Use the enabled workspace tools to manage current inventory operations.
           </p>
         </div>
       </div>
@@ -110,9 +129,24 @@ function Sidebar({
   );
 }
 
-export default function DashboardShell({ children }: { children: ReactNode }) {
+export default function DashboardShell({
+  children,
+  title = "Dashboard",
+  activeHref = "/",
+  userName = "Workspace user",
+  userEmail = "",
+  isSuperAdmin = false,
+  permissionCodes = [],
+}: {
+  children: ReactNode;
+  title?: string;
+  activeHref?: string;
+  userName?: string;
+  userEmail?: string;
+  isSuperAdmin?: boolean;
+  permissionCodes?: string[];
+}) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
 
   const closeMobileMenu = () => setIsMobileMenuOpen(false);
@@ -137,8 +171,11 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
         id="dashboard-sidebar"
       >
         <Sidebar
+          activeHref={activeHref}
+          isSuperAdmin={isSuperAdmin}
           onClose={closeMobileMenu}
           onNavigate={closeMobileMenu}
+          permissionCodes={permissionCodes}
         />
       </aside>
 
@@ -158,14 +195,14 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
             <div className="min-w-0">
               <p className="text-xs text-slate-500">
                 Workspace <span className="px-1 text-slate-300">/</span>{" "}
-                Dashboard
+                {title}
               </p>
               <h1 className="mt-1 text-lg font-semibold tracking-tight text-slate-900">
-                Dashboard
+                {title}
               </h1>
             </div>
 
-            <form
+            {activeHref === "/" && <form
               action="/"
               className="order-3 flex w-full items-center sm:order-none sm:ml-auto sm:max-w-[340px] sm:flex-1 lg:max-w-[400px]"
               role="search"
@@ -183,41 +220,16 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
                   type="search"
                 />
               </label>
-            </form>
+            </form>}
 
             <div className="ml-auto flex items-center gap-2 sm:ml-0">
-              <div className="relative">
-                <button
-                  aria-expanded={isNotificationsOpen}
-                  aria-label="Notifications"
-                  className={`relative rounded-lg p-2.5 transition ${
-                    isNotificationsOpen
-                      ? "bg-slate-100 text-slate-900"
-                      : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-                  }`}
-                  onClick={() => {
-                    setIsNotificationsOpen((open) => !open);
-                    setIsProfileOpen(false);
-                  }}
-                  type="button"
-                >
-                  <DashboardIcon name="bell" />
-                </button>
-                {isNotificationsOpen && (
-                  <div
-                    className="absolute right-0 top-12 z-50 w-[min(19rem,calc(100vw-2rem))] rounded-xl border border-slate-200 bg-white p-4 shadow-xl shadow-slate-900/10"
-                    role="status"
-                  >
-                    <p className="text-sm font-semibold text-slate-900">
-                      Notifications
-                    </p>
-                    <p className="mt-2 text-xs leading-5 text-slate-500">
-                      Notifications are not configured in the current database
-                      schema.
-                    </p>
-                  </div>
-                )}
-              </div>
+              {(isSuperAdmin || permissionCodes.includes("notifications.read")) && <Link
+                aria-label="View notifications"
+                className="rounded-lg p-2.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+                href="/notifications"
+              >
+                <DashboardIcon name="bell" />
+              </Link>}
 
               <div className="relative">
                 <button
@@ -226,7 +238,6 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
                   className="flex items-center gap-2 rounded-lg py-1.5 pl-1.5 pr-2 text-left hover:bg-slate-100"
                   onClick={() => {
                     setIsProfileOpen((open) => !open);
-                    setIsNotificationsOpen(false);
                   }}
                   type="button"
                 >
@@ -235,10 +246,10 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
                   </span>
                   <span className="hidden sm:block">
                     <span className="block text-xs font-semibold text-slate-800">
-                      Workspace
+                      {userName}
                     </span>
                     <span className="mt-0.5 block text-[11px] text-slate-500">
-                      Access setup pending
+                      {userEmail || "Signed in"}
                     </span>
                   </span>
                   <DashboardIcon
@@ -252,10 +263,10 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
                     role="status"
                   >
                     <p className="text-sm font-semibold text-slate-900">
-                      Consultancy Outfit
+                      {userName}
                     </p>
                     <p className="mt-2 text-xs leading-5 text-slate-500">
-                      Your session is protected. User account administration is restricted to administrators.
+                      {userEmail}
                     </p>
                     <button
                       className="mt-3 w-full rounded-lg bg-slate-900 px-3 py-2 text-left text-xs font-semibold text-white hover:bg-slate-700"
