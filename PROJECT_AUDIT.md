@@ -2,7 +2,7 @@
 
 ## Scope and evidence
 
-This audit records repository implementation and verification status. It does not report a live database inspection: the configured environment points to `consultancy_outfit`, a separate `.env.qa` is absent, and no database operations were run. No database records were read, written, migrated, or reset for this audit.
+This audit records repository implementation and verification status. `.env.qa` is present and configured for `localhost:5432/consultancy_outfit_qa`, but live PostgreSQL verification failed with `password authentication failed for user "support_user"`. No database records were read, written, migrated, or reset in either `consultancy_outfit` or `consultancy_outfit_qa`.
 
 Repository checks previously passed: unit tests, TypeScript typecheck, ESLint, and production build. These checks do not prove database-backed workflow correctness. A complete database-backed CRUD/RBAC/workflow audit remains blocked pending safe QA configuration.
 
@@ -22,7 +22,7 @@ Repository checks previously passed: unit tests, TypeScript typecheck, ESLint, a
 - Inventory is modeled as a warehouse/product balance plus stock-movement ledger. Tests cover selected schema/query/CSV logic, but stock arithmetic, transaction rollback/concurrency, and complete business workflows have not been exercised against QA PostgreSQL.
 - Purchase report values are derived from line unit cost and ordered/received quantities. There is no currency field, so those values must not be treated as accounting totals or payment status.
 - Damage is recorded as a stock movement; there is no damage status field or separate status lifecycle.
-- `SystemSetting` is a generic key/value model with no defined editable settings contract. The Settings page is informational; no settings API has been inferred or added.
+- `SystemSetting` is a generic key/value model with no defined editable settings contract. The Settings page is intentionally kept read-only; implementing editable settings requires defining allowed keys, value schemas/types, and read/write RBAC permissions.
 - There are no sales, customer, invoice, payment, product-variant, or warehouse-bin modules.
 - Generic hard-delete APIs are not provided; deactivation and restrictive foreign-key behavior preserve referenced history.
 - Role administration upserts permission codes. Unknown codes do not match an API guard unless a handler explicitly checks that code; permission catalog curation remains an admin UX limitation.
@@ -35,16 +35,16 @@ Repository checks previously passed: unit tests, TypeScript typecheck, ESLint, a
 | Unit tests (`npm test`) | Passed in last verified run; database-free |
 | TypeScript (`npm run typecheck`) | Passed in last verified run |
 | ESLint (`npm run lint`) | Passed in last verified run |
-| Production build (`npm run build`) | Passed in last verified run |
+| Production build (`npm run build`) | Blocked in this environment (`connect EACCES 127.0.0.1` Turbopack loopback restriction) |
 | Prisma schema validation | Passed in last verified run; does not connect to DB |
-| Migration status | Not run; no verified QA URL |
-| CRUD, authorization, session lifecycle, branch isolation | Not database-tested |
-| Inventory, purchase, transfer, return/damage lifecycle | Not database-tested |
-| Browser end-to-end tests | Not configured/run |
+| Migration status | Blocked; QA PostgreSQL authentication failed for `support_user` |
+| CRUD, authorization, session lifecycle, branch isolation | Scaffolded in `npm run test:qa`; blocked on QA PostgreSQL auth |
+| Inventory, purchase, transfer, return/damage lifecycle | Scaffolded in `npm run test:qa`; blocked on QA PostgreSQL auth |
+| Browser end-to-end tests | Not configured/run (blocked on QA PostgreSQL auth) |
 
 ## Database safety
 
-The workspace has no `.env.qa`. The default `.env` target is `consultancy_outfit`. No QA migrations, tests, bootstrap operations, or database queries were executed. Do not use the default target for testing. Follow [QA database setup](./docs/qa-database.md) to provision and independently verify `consultancy_outfit_qa`.
+`.env.qa` is present and targets `localhost:5432/consultancy_outfit_qa` (ignored by `.gitignore` via `.env*`). No QA migrations, tests, bootstrap operations, or database queries were executed because PostgreSQL rejected `support_user` authentication. Do not use the default `.env` (`consultancy_outfit`) for testing. Follow [QA database setup](./docs/qa-database.md) to fix QA credentials and run `npm run test:qa`.
 
 ## Release assessment
 

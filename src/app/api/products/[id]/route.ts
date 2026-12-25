@@ -49,7 +49,9 @@ export async function GET(
       );
     }
 
-    console.error("GET /api/products/[id] failed:", error);
+    console.error("GET /api/products/[id] failed", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
 
     return NextResponse.json(
       { success: false, message: "Unable to retrieve product." },
@@ -126,7 +128,9 @@ export async function PATCH(
       );
     }
 
-    console.error("PATCH /api/products/[id] failed:", error);
+    console.error("PATCH /api/products/[id] failed", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
 
     return NextResponse.json(
       { success: false, message: "Unable to update product." },

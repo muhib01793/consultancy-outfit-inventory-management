@@ -46,7 +46,9 @@ export async function GET(request: NextRequest) {
       ...result,
     });
   } catch (error) {
-    console.error("GET /api/products failed:", error);
+    console.error("GET /api/products failed", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
 
     return NextResponse.json(
       {
@@ -120,7 +122,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    console.error("POST /api/products failed:", error);
+    console.error("POST /api/products failed", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
 
     return NextResponse.json(
       {

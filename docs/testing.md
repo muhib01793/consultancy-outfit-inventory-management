@@ -18,10 +18,10 @@ At the last verified run, all unit tests passed, as did typecheck, lint, and pro
 
 ## Not configured or not run
 
-- No API handler integration test harness or database test suite is configured.
-- No browser/Playwright end-to-end suite is configured.
+- Database-backed QA integration tests are scaffolded in `tests/qa.integration.test.ts` and executed via `npm run test:qa` (`scripts/run-qa-tests.mjs`), which enforces `.env.qa` and `current_database() === 'consultancy_outfit_qa'`. Execution is currently **blocked** by PostgreSQL authentication failure for `support_user` on `consultancy_outfit_qa`.
+- No browser/Playwright end-to-end suite is configured or run (also blocked on live QA database access).
 - CRUD, authentication/session lifecycle, role matrix, branch-isolation, stock math, purchase receiving, transfer lifecycle, and audit persistence have not been proven against PostgreSQL.
-- Migration status has not been run against QA because `.env.qa` is absent.
+- Migration status has not been run against QA because QA PostgreSQL authentication failed.
 - The default `.env` target is `consultancy_outfit`; do not use it for any test or migration.
 
 ## Database validation

@@ -2,7 +2,15 @@
 
 ## Current status
 
-No `.env.qa` file is present in the repository workspace. The configured `.env` targets `consultancy_outfit`; no QA connection, migration status, migration, bootstrap, or database-backed test has been run.
+`.env.qa` is present in the workspace (untracked by Git via `.env*`) and configured for `localhost:5432/consultancy_outfit_qa` with `AUTH_SECRET`. However, live connection verification failed with `password authentication failed for user "support_user"`. No QA migrations, bootstrap, or database-backed tests have been executed against `consultancy_outfit_qa`, and the original `consultancy_outfit` database remains untouched.
+
+To run the QA integration suite once PostgreSQL credentials are fixed:
+
+```powershell
+npm run test:qa
+```
+
+`scripts/run-qa-tests.mjs` loads `.env.qa` explicitly, verifies `DATABASE_URL` and `SELECT current_database()` both equal `consultancy_outfit_qa`, and refuses to run otherwise.
 
 ## Provisioning requirements
 
