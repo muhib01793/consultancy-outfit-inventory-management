@@ -3,6 +3,7 @@ import "server-only";
 import { Prisma, StockMovementType } from "@/generated/prisma/client";
 import { writeAuditLog } from "@/lib/audit/write";
 import { prisma } from "@/lib/database/prisma";
+import { buildMovementWarehouseWhere } from "./movement-query";
 import type {
   CreateStockMovementInput,
   ListInventoryQuery,
@@ -229,12 +230,7 @@ export async function listStockMovements(
   query: ListMovementQuery,
   scope?: InventoryAccessScope,
 ) {
-  const warehouseFilter: Prisma.WarehouseWhereInput[] = [];
-  if (query.branchId) warehouseFilter.push({ branchId: query.branchId });
-  if (query.warehouseId) warehouseFilter.push({ id: query.warehouseId });
-  const accessFilter: Prisma.WarehouseWhereInput[] = [];
-  if (scope?.branchIds) accessFilter.push({ branchId: { in: scope.branchIds } });
-  if (scope?.warehouseIds) accessFilter.push({ id: { in: scope.warehouseIds } });
+  const warehouseWhere = buildMovementWarehouseWhere(query, scope);
 
   const where: Prisma.StockMovementWhereInput = {
     ...(query.productId && { productId: query.productId }),
@@ -247,13 +243,12 @@ export async function listStockMovements(
           },
         }
       : {}),
-    ...(warehouseFilter.length && {
+    ...(warehouseWhere && {
       inventory: {
         is: {
           warehouse: {
             is: {
-              AND: warehouseFilter,
-              ...(accessFilter.length > 0 && { OR: accessFilter }),
+              ...warehouseWhere,
             },
           },
         },

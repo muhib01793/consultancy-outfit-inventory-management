@@ -3,6 +3,7 @@ import "server-only";
 
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/database/prisma";
+import { buildWarehouseWhere } from "./query";
 
 import type {
   CreateWarehouseInput,
@@ -117,36 +118,7 @@ export async function getWarehouses(options?: {
 }) {
   const page = options?.page ?? 1;
   const limit = options?.limit ?? 20;
-
-  const where: Prisma.WarehouseWhereInput = {
-    ...(options?.branchId && {
-      branchId: options.branchId,
-    }),
-    ...((options?.branchIds || options?.warehouseIds) && {
-      OR: [
-        ...(options.branchIds ? [{ branchId: { in: options.branchIds } }] : []),
-        ...(options.warehouseIds ? [{ id: { in: options.warehouseIds } }] : []),
-      ],
-    }),
-    ...(options?.isActive !== undefined && {
-      isActive: options.isActive,
-    }),
-    ...(options?.search && {
-      OR: [
-        { name: { contains: options.search, mode: "insensitive" } },
-        {
-          branch: {
-            name: { contains: options.search, mode: "insensitive" },
-          },
-        },
-        {
-          branch: {
-            code: { contains: options.search, mode: "insensitive" },
-          },
-        },
-      ],
-    }),
-  };
+  const where = buildWarehouseWhere(options);
 
   const [warehouses, total] = await prisma.$transaction([
     prisma.warehouse.findMany({
