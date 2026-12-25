@@ -52,21 +52,21 @@ function StatCard({
   accent: string;
 }) {
   return (
-    <article className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+    <article className="rounded-2xl border border-[var(--app-line)] bg-white p-5 shadow-sm sm:p-5.5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-sm font-medium text-slate-500">{label}</p>
-          <p className="mt-3 truncate text-2xl font-semibold tracking-tight text-slate-900">
+          <p className="text-[13px] font-medium text-slate-500">{label}</p>
+          <p className="mt-3 truncate text-[28px] font-semibold leading-none tracking-tight text-slate-900">
             {value}
           </p>
         </div>
         <span
-          className={`grid size-10 shrink-0 place-items-center rounded-xl ${accent}`}
+          className={`grid size-11 shrink-0 place-items-center rounded-xl ${accent}`}
         >
           <DashboardIcon className="size-5" name={icon} />
         </span>
       </div>
-      <p className="mt-3 text-xs text-slate-500">{caption}</p>
+      <p className="mt-3 text-xs leading-5 text-slate-500">{caption}</p>
     </article>
   );
 }
@@ -86,17 +86,17 @@ function Panel({
 }) {
   return (
     <section
-      className={`overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] ${className}`}
+      className={`overflow-hidden rounded-2xl border border-[var(--app-line)] bg-white shadow-sm ${className}`}
     >
-      <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
-        <span className="grid size-9 place-items-center rounded-lg bg-slate-50 text-slate-600">
-          <DashboardIcon className="size-[18px]" name={icon} />
+      <div className="flex items-center gap-3.5 border-b border-slate-100 px-5 py-4.5 sm:px-6">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-50 text-slate-600">
+          <DashboardIcon className="size-[19px]" name={icon} />
         </span>
         <div className="min-w-0">
-          <h2 className="truncate text-sm font-semibold text-slate-900">
+          <h2 className="truncate text-[15px] font-semibold text-slate-900">
             {title}
           </h2>
-          <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>
+          <p className="mt-1 text-xs leading-5 text-slate-500">{subtitle}</p>
         </div>
       </div>
       <div className="p-5 sm:p-6">{children}</div>
@@ -182,20 +182,35 @@ export default async function DashboardContent({
 
   return (
       <div className="space-y-6">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+        <section className="flex flex-col justify-between gap-5 rounded-2xl border border-emerald-100 bg-gradient-to-br from-white via-white to-emerald-50/70 p-5 shadow-sm sm:flex-row sm:items-center sm:px-6 sm:py-5">
           <div>
-            <p className="text-sm text-slate-500">
-              Your inventory, branches, and recent activity at a glance.
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-800">
+              Operations overview
             </p>
-            <p className="mt-1 text-xs text-slate-400">
-              Live totals from the current database.
+            <h2 className="mt-1.5 text-xl font-semibold tracking-tight text-slate-900">
+              Inventory at a glance
+            </h2>
+            <p className="mt-1.5 text-sm text-slate-600">
+              Live totals across your products, locations, and stock activity.
             </p>
           </div>
-          <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800">
-            <span className="size-1.5 rounded-full bg-emerald-500" />
-            Live data
-          </span>
-        </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-white/80 px-3 py-2 text-xs font-semibold text-emerald-800">
+              <span className="relative flex size-2">
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-40" />
+                <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+              </span>
+              Live data
+            </span>
+            <Link
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--app-brand-strong)] px-4 text-sm font-semibold text-white transition hover:bg-emerald-900"
+              href="/inventory"
+            >
+              Open inventory
+              <DashboardIcon className="size-4" name="arrowUpRight" />
+            </Link>
+          </div>
+        </section>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
           <StatCard
@@ -253,11 +268,11 @@ export default async function DashboardContent({
                       warehouses
                     </p>
                   </div>
-                  <span className="text-[11px] text-slate-400">
+                  <span className="text-xs text-slate-400">
                     Top 5 warehouses by name
                   </span>
                 </div>
-                <div className="space-y-4">
+                <div className="space-y-5">
                   {data.warehouses.map((warehouse) => {
                     const quantity = Number(warehouse.quantity);
                     const percent =
@@ -270,7 +285,7 @@ export default async function DashboardContent({
 
                     return (
                       <div key={warehouse.id}>
-                        <div className="mb-1.5 flex items-center justify-between gap-3 text-xs">
+                        <div className="mb-2 flex items-center justify-between gap-3 text-[13px]">
                           <span className="min-w-0 truncate font-medium text-slate-700">
                             {warehouse.name}
                             <span className="ml-1.5 font-normal text-slate-400">
@@ -281,9 +296,16 @@ export default async function DashboardContent({
                             {formatQuantity(warehouse.quantity)}
                           </span>
                         </div>
-                        <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          aria-label={`${warehouse.name} share of recorded stock`}
+                          aria-valuemax={100}
+                          aria-valuemin={0}
+                          aria-valuenow={percent}
+                          className="h-2 overflow-hidden rounded-full bg-slate-100"
+                          role="progressbar"
+                        >
                           <div
-                            className="h-full rounded-full bg-emerald-500 transition-[width]"
+                            className="h-full rounded-full bg-[var(--app-brand)] transition-[width]"
                             style={{ width: `${percent}%` }}
                           />
                         </div>
@@ -291,7 +313,7 @@ export default async function DashboardContent({
                     );
                   })}
                 </div>
-                <p className="mt-5 text-[11px] leading-5 text-slate-400">
+                <p className="mt-5 text-xs leading-5 text-slate-400">
                   Quantities are summed as stored; the current schema does not
                   define product units.
                 </p>
@@ -333,7 +355,7 @@ export default async function DashboardContent({
               <div className="space-y-4">
                 {data.movementSummary.map((movement) => (
                   <div key={movement.type}>
-                    <div className="mb-1.5 flex items-center justify-between gap-3 text-xs">
+                    <div className="mb-2 flex items-center justify-between gap-3 text-[13px]">
                       <span className="font-medium text-slate-700">
                         {movement.label}
                       </span>
@@ -341,11 +363,26 @@ export default async function DashboardContent({
                         {movement.count.toLocaleString("en-US")}
                       </span>
                     </div>
-                    <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      aria-label={`${movement.label} share of all recorded movements`}
+                      aria-valuemax={100}
+                      aria-valuemin={0}
+                      aria-valuenow={
+                        maxMovementCount > 0
+                          ? (movement.count / maxMovementCount) * 100
+                          : 0
+                      }
+                      className="h-2 overflow-hidden rounded-full bg-slate-100"
+                      role="progressbar"
+                    >
                       <div
-                        className="h-full rounded-full bg-[#178f83]"
+                        className="h-full rounded-full bg-[var(--app-brand)]"
                         style={{
-                          width: `${(movement.count / maxMovementCount) * 100}%`,
+                          width: `${
+                            maxMovementCount > 0
+                              ? (movement.count / maxMovementCount) * 100
+                              : 0
+                          }%`,
                         }}
                       />
                     </div>
@@ -387,14 +424,14 @@ export default async function DashboardContent({
                   <tbody className="divide-y divide-slate-100">
                     {data.movements.map((movement) => (
                       <tr
-                        className="text-xs transition-colors hover:bg-slate-50/80"
+                      className="text-[13px] transition-colors hover:bg-slate-50/80"
                         key={movement.id}
                       >
                         <td className="px-5 py-3.5 sm:px-6">
-                          <p className="font-medium text-slate-800">
+                          <p className="text-[13px] font-medium text-slate-800">
                             {movement.productName}
                           </p>
-                          <p className="mt-1 font-mono text-[10px] text-slate-400">
+                          <p className="mt-1 font-mono text-[11px] text-slate-400">
                             {movement.sku}
                           </p>
                         </td>
