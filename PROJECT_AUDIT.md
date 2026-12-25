@@ -35,7 +35,7 @@ Repository checks previously passed: unit tests, TypeScript typecheck, ESLint, a
 | Unit tests (`npm test`) | Passed in last verified run; database-free |
 | TypeScript (`npm run typecheck`) | Passed in last verified run |
 | ESLint (`npm run lint`) | Passed in last verified run |
-| Production build (`npm run build`) | Blocked in this environment (`connect EACCES 127.0.0.1` Turbopack loopback restriction) |
+| Production build (`npm run build`) | Passed (with `experimental.turbopackPluginRuntimeStrategy: "workerThreads"`; `npx next build --webpack` also passed) |
 | Prisma schema validation | Passed in last verified run; does not connect to DB |
 | Migration status | Blocked; QA PostgreSQL authentication failed for `support_user` |
 | CRUD, authorization, session lifecycle, branch isolation | Scaffolded in `npm run test:qa`; blocked on QA PostgreSQL auth |
