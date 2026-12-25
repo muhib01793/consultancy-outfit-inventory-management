@@ -16,10 +16,8 @@ export default function SuppliersRoute() {
 async function ProtectedSuppliersPage() {
   const user = await getAuthenticatedUser();
   if (!user) redirect("/login");
-  if (
-    !user.roleCodes.includes("SUPER_ADMIN") &&
-    !user.permissionCodes.includes("suppliers.read")
-  ) {
+  const isSuperAdmin = user.roleCodes.includes("SUPER_ADMIN");
+  if (!isSuperAdmin && !user.permissionCodes.includes("suppliers.read")) {
     redirect("/");
   }
   return (
@@ -27,11 +25,11 @@ async function ProtectedSuppliersPage() {
       activeHref="/suppliers"
       permissionCodes={user.permissionCodes}
       title="Suppliers"
-      isSuperAdmin={user.roleCodes.includes("SUPER_ADMIN")}
+      isSuperAdmin={isSuperAdmin}
       userEmail={user.email}
       userName={user.name}
     >
-      <SuppliersPage />
+      <SuppliersPage canWrite={isSuperAdmin || user.permissionCodes.includes("suppliers.write")} />
     </DashboardShell>
   );
 }

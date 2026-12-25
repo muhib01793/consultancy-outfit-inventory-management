@@ -52,10 +52,12 @@ export function StatePanel({
   title,
   description,
   loading = false,
+  action,
 }: {
   title: string;
   description: string;
   loading?: boolean;
+  action?: ReactNode;
 }) {
   return (
     <div
@@ -73,6 +75,7 @@ export function StatePanel({
       <p className="mt-1.5 max-w-md text-sm leading-6 text-slate-500">
         {description}
       </p>
+      {action && <div className="mt-4">{action}</div>}
     </div>
   );
 }
