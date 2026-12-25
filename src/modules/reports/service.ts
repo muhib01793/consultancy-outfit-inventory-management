@@ -73,6 +73,69 @@ function dateFilter(query: InventoryReportQuery): Prisma.DateTimeFilter | undefi
   };
 }
 
+export async function* iterateInventoryReportRows(
+  query: InventoryReportQuery,
+  scope?: ReportScope,
+) {
+  const where: Prisma.InventoryWhereInput = {
+    warehouse: { is: warehouseFilter(query, scope) },
+  };
+  let cursor: { warehouseId: string; productId: string } | undefined;
+
+  while (true) {
+    const batchWhere: Prisma.InventoryWhereInput = cursor
+      ? {
+          AND: [
+            where,
+            {
+              OR: [
+                { warehouseId: { gt: cursor.warehouseId } },
+                { warehouseId: cursor.warehouseId, productId: { gt: cursor.productId } },
+              ],
+            },
+          ],
+        }
+      : where;
+    const rows = await prisma.inventory.findMany({
+      where: batchWhere,
+      orderBy: [{ warehouseId: "asc" }, { productId: "asc" }],
+      take: 500,
+      select: {
+        warehouseId: true,
+        productId: true,
+        quantity: true,
+        reorderLevel: true,
+        product: { select: { sku: true, name: true, unit: true } },
+        warehouse: {
+          select: { name: true, branch: { select: { name: true } } },
+        },
+      },
+    });
+    if (rows.length === 0) return;
+
+    for (const row of rows) {
+      yield {
+        sku: row.product.sku,
+        productName: row.product.name,
+        unit: row.product.unit,
+        quantity: row.quantity.toString(),
+        reorderLevel: row.reorderLevel.toString(),
+        warehouseName: row.warehouse.name,
+        branchName: row.warehouse.branch.name,
+        status: row.quantity.isZero()
+          ? "out_of_stock"
+          : row.reorderLevel.isPositive() && row.quantity.lte(row.reorderLevel)
+            ? "low_stock"
+            : "available",
+      };
+    }
+
+    const last = rows[rows.length - 1];
+    cursor = { warehouseId: last.warehouseId, productId: last.productId };
+    if (rows.length < 500) return;
+  }
+}
+
 export async function getInventoryReport(
   query: InventoryReportQuery,
   scope?: ReportScope,

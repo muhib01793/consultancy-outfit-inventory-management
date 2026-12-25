@@ -1,14 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { authorizeRequest } from "@/lib/auth/authorization";
-import { getInventoryReport } from "@/modules/reports/service";
+import {
+  getInventoryReport,
+  iterateInventoryReportRows,
+} from "@/modules/reports/service";
 import { inventoryReportQuerySchema } from "@/modules/reports/schemas";
-
-function csvCell(value: string | number) {
-  const text = String(value);
-  const safe = /^[\s]*[=+\-@\t\r]/.test(text) ? `'${text}` : text;
-  return `"${safe.replaceAll('"', '""')}"`;
-}
+import { createCsvStream } from "@/modules/reports/csv";
 
 export async function GET(request: NextRequest) {
   const access = await authorizeRequest("reports.read");
@@ -33,7 +31,6 @@ export async function GET(request: NextRequest) {
     const scope = access.user?.roleCodes.includes("SUPER_ADMIN")
       ? undefined
       : { branchIds: access.user?.branchIds ?? [], warehouseIds: access.user?.warehouseIds ?? [] };
-    const report = await getInventoryReport(validation.data, scope);
     if (validation.data.format === "csv") {
       const headings = [
         "SKU",
@@ -45,25 +42,31 @@ export async function GET(request: NextRequest) {
         "Branch",
         "Status",
       ];
-      const rows = report.inventory.data.map((item) => [
-        item.sku,
-        item.productName,
-        item.unit,
-        item.quantity,
-        item.reorderLevel,
-        item.warehouseName,
-        item.branchName,
-        item.status,
-      ]);
-      const csv = [headings, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
-      return new NextResponse(csv, {
-        headers: {
-          "Content-Type": "text/csv; charset=utf-8",
-          "Content-Disposition": 'attachment; filename="inventory-report.csv"',
-          "Cache-Control": "no-store",
+      return new NextResponse(
+        createCsvStream(
+          headings,
+          iterateInventoryReportRows(validation.data, scope),
+          (item) => [
+            item.sku,
+            item.productName,
+            item.unit,
+            item.quantity,
+            item.reorderLevel,
+            item.warehouseName,
+            item.branchName,
+            item.status,
+          ],
+        ),
+        {
+          headers: {
+            "Content-Type": "text/csv; charset=utf-8",
+            "Content-Disposition": 'attachment; filename="inventory-report.csv"',
+            "Cache-Control": "no-store",
+          },
         },
-      });
+      );
     }
+    const report = await getInventoryReport(validation.data, scope);
     return NextResponse.json({ success: true, data: report });
   } catch (error) {
     console.error("GET /api/reports/inventory failed", {
