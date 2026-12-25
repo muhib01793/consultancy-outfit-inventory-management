@@ -1,6 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  ConfirmationDialog,
+  InlineFeedback,
+  PageHeader,
+  PaginationControls,
+  StatePanel,
+  StatusBadge,
+} from "@/components/workspace/workspace-ui";
 
 type StockType = "RETURN" | "DAMAGE";
 type Option = { id: string; name: string; sku?: string; branch?: { name: string } };
@@ -15,6 +23,7 @@ type Entry = {
     warehouse: { name: string; branch: { name: string } };
   };
 };
+type MovementPagination = { page: number; limit: number; total: number; totalPages: number };
 
 export default function StockTypePage({
   type,
@@ -29,17 +38,59 @@ export default function StockTypePage({
   const [products, setProducts] = useState<Option[]>([]);
   const [warehouses, setWarehouses] = useState<Option[]>([]);
   const [form, setForm] = useState({ productId: "", warehouseId: "", quantity: "", reason: "", reference: "" });
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [pagination, setPagination] = useState<MovementPagination>({
+    page: 1,
+    limit: 20,
+    total: 0,
+    totalPages: 0,
+  });
+  const [isConfirming, setIsConfirming] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  const requestEntries = useCallback(async () => {
-    const response = await fetch(`/api/inventory/movements?type=${type}&limit=100`);
+  const requestEntries = useCallback(async (
+    start = "",
+    end = "",
+    page = 1,
+  ): Promise<{ data: Entry[]; pagination: MovementPagination }> => {
+    const params = new URLSearchParams({
+      type,
+      limit: "20",
+      page: String(page),
+    });
+    if (start) params.set("from", new Date(start).toISOString());
+    if (end) params.set("to", new Date(end).toISOString());
+    const response = await fetch(`/api/inventory/movements?${params.toString()}`);
     const result = await response.json();
     if (!response.ok || !result.success) throw new Error(result.message || `Unable to load ${title.toLowerCase()}.`);
-    return result.data as Entry[];
+    if (!result.pagination) throw new Error(`The ${title.toLowerCase()} response is missing pagination data.`);
+    return { data: result.data as Entry[], pagination: result.pagination };
   }, [title, type]);
+
+  const loadEntries = useCallback(async (
+    start = from,
+    end = to,
+    page = 1,
+  ) => {
+    setLoading(true);
+    try {
+      let result = await requestEntries(start, end, page);
+      if (result.pagination.totalPages > 0 && page > result.pagination.totalPages) {
+        result = await requestEntries(start, end, result.pagination.totalPages);
+      }
+      setEntries(result.data);
+      setPagination(result.pagination);
+      setError("");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : `Unable to load ${title.toLowerCase()}.`);
+    } finally {
+      setLoading(false);
+    }
+  }, [from, requestEntries, title, to]);
 
   const requestOptions = useCallback(async () => {
     const [productResponse, warehouseResponse] = await Promise.all([
@@ -53,9 +104,8 @@ export default function StockTypePage({
   }, []);
 
   const refresh = useCallback(async () => {
-    setEntries(await requestEntries());
-    setError("");
-  }, [requestEntries]);
+    await loadEntries(from, to, pagination.page);
+  }, [from, loadEntries, pagination.page, to]);
 
   useEffect(() => {
     let active = true;
@@ -63,9 +113,10 @@ export default function StockTypePage({
       requestEntries(),
       canWrite ? requestOptions() : Promise.resolve({ products: [] as Option[], warehouses: [] as Option[] }),
     ])
-      .then(([data, options]) => {
+      .then(([result, options]) => {
         if (active) {
-          setEntries(data);
+          setEntries(result.data);
+          setPagination(result.pagination);
           setProducts(options.products);
           setWarehouses(options.warehouses);
         }
@@ -77,8 +128,12 @@ export default function StockTypePage({
     return () => { active = false; };
   }, [canWrite, requestEntries, requestOptions, title]);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setIsConfirming(true);
+  }
+
+  async function confirmSubmit() {
     setSaving(true);
     setError("");
     setMessage("");
@@ -99,34 +154,210 @@ export default function StockTypePage({
       if (!response.ok || !result.success) throw new Error(result.message || `Unable to record ${title.toLowerCase()}.`);
       setMessage(result.message);
       setForm({ productId: "", warehouseId: "", quantity: "", reason: "", reference: "" });
+      setIsConfirming(false);
       await refresh();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : `Unable to record ${title.toLowerCase()}.`);
+      setIsConfirming(false);
     } finally {
       setSaving(false);
     }
   }
 
+  async function applyDateRange(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (from && to && new Date(from) > new Date(to)) {
+      setError("The start date must be before the end date.");
+      return;
+    }
+    await loadEntries(from, to, 1);
+  }
+
+  async function clearDateRange() {
+    setFrom("");
+    setTo("");
+    await loadEntries("", "", 1);
+  }
+
+  const inputClass =
+    "mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 shadow-sm outline-none transition focus:border-[var(--app-brand)] focus:ring-4 focus:ring-emerald-500/10";
+  const selectedProduct = products.find((item) => item.id === form.productId);
+  const selectedWarehouse = warehouses.find((item) => item.id === form.warehouseId);
+
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><h2 className="text-base font-semibold text-slate-900">{title}</h2><p className="mt-1 text-sm text-slate-500">Each record is posted to stock movement history and applied to the warehouse balance transactionally.</p></section>
-      {error && <p className="rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">{error}</p>}
-      {message && <p className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">{message}</p>}
-      {canWrite && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-sm font-semibold text-slate-900">Record {title.toLowerCase().replace(/s$/, "")}</h2>
-        <form className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-5" onSubmit={submit}>
-          <label className="text-xs font-medium text-slate-700">Product<select className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm" onChange={(event) => setForm({ ...form, productId: event.target.value })} required value={form.productId}><option value="">Select product</option>{products.map((item) => <option key={item.id} value={item.id}>{item.sku} — {item.name}</option>)}</select></label>
-          <label className="text-xs font-medium text-slate-700">Warehouse<select className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm" onChange={(event) => setForm({ ...form, warehouseId: event.target.value })} required value={form.warehouseId}><option value="">Select warehouse</option>{warehouses.map((item) => <option key={item.id} value={item.id}>{item.name}{item.branch ? ` — ${item.branch.name}` : ""}</option>)}</select></label>
-          <label className="text-xs font-medium text-slate-700">Quantity<input className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm" inputMode="decimal" onChange={(event) => setForm({ ...form, quantity: event.target.value })} required value={form.quantity} /></label>
-          <label className="text-xs font-medium text-slate-700">Reason<input className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm" maxLength={500} onChange={(event) => setForm({ ...form, reason: event.target.value })} required value={form.reason} /></label>
-          <label className="text-xs font-medium text-slate-700">Reference (optional)<input className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm" maxLength={128} onChange={(event) => setForm({ ...form, reference: event.target.value })} value={form.reference} /></label>
-          <button className="h-10 rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60 sm:col-span-2 xl:col-span-5" disabled={saving || !products.length || !warehouses.length} type="submit">{saving ? "Recording..." : `Record ${title.toLowerCase().replace(/s$/, "")}`}</button>
-        </form>
-      </section>}
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="border-b border-slate-100 px-5 py-4"><h2 className="text-sm font-semibold text-slate-900">{title} history</h2></div>
-        {loading ? <p className="p-6 text-sm text-slate-500">Loading movement history...</p> : entries.length ? <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-5 py-3">Product</th><th className="px-5 py-3">Warehouse</th><th className="px-5 py-3">Quantity</th><th className="px-5 py-3">Reason / reference</th><th className="px-5 py-3">Recorded</th></tr></thead><tbody className="divide-y divide-slate-100">{entries.map((entry) => <tr key={entry.id}><td className="px-5 py-4"><p className="font-medium text-slate-900">{entry.inventory.product.name}</p><p className="mt-1 text-xs text-slate-500">{entry.inventory.product.sku}</p></td><td className="px-5 py-4 text-slate-600">{entry.inventory.warehouse.name}, {entry.inventory.warehouse.branch.name}</td><td className="px-5 py-4 font-medium text-slate-800">{entry.quantityDelta}</td><td className="px-5 py-4 text-slate-600">{entry.reason || "—"}{entry.reference && <span className="mt-1 block text-xs text-slate-400">{entry.reference}</span>}</td><td className="px-5 py-4 text-xs text-slate-500">{new Date(entry.createdAt).toLocaleString()}</td></tr>)}</tbody></table></div> : <p className="p-10 text-center text-sm text-slate-500">No {title.toLowerCase()} have been recorded.</p>}
+      <PageHeader
+        actions={
+          <form
+            className="grid w-full gap-2 sm:w-auto sm:grid-cols-[minmax(10rem,1fr)_minmax(10rem,1fr)_auto]"
+            onSubmit={applyDateRange}
+          >
+            <label className="text-xs font-medium text-slate-600">
+              From
+              <input className="mt-1 block h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm outline-none focus:border-[var(--app-brand)] focus:ring-4 focus:ring-emerald-500/10" onChange={(event) => setFrom(event.target.value)} type="datetime-local" value={from} />
+            </label>
+            <label className="text-xs font-medium text-slate-600">
+              To
+              <input className="mt-1 block h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm outline-none focus:border-[var(--app-brand)] focus:ring-4 focus:ring-emerald-500/10" onChange={(event) => setTo(event.target.value)} type="datetime-local" value={to} />
+            </label>
+            <div className="flex items-end gap-2">
+              <button className="h-10 rounded-xl bg-[var(--app-brand-strong)] px-4 text-sm font-semibold text-white transition hover:bg-emerald-900 disabled:opacity-60" disabled={loading} type="submit">
+                Apply
+              </button>
+              {(from || to) && (
+                <button className="h-10 rounded-xl px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-100" disabled={loading} onClick={() => void clearDateRange()} type="button">
+                  Clear
+                </button>
+              )}
+            </div>
+          </form>
+        }
+        description={`Review ${title.toLowerCase()} posted to movement history and applied to warehouse balances.`}
+        title={`${title} history`}
+      />
+
+      {error && <InlineFeedback kind="error">{error}</InlineFeedback>}
+      {message && <InlineFeedback kind="success">{message}</InlineFeedback>}
+
+      {canWrite && (
+        <section className="rounded-2xl border border-[var(--app-line)] bg-white p-5 shadow-sm sm:p-6">
+          <h2 className="text-base font-semibold text-slate-900">
+            Record {type === "RETURN" ? "a return" : "a damage"}
+          </h2>
+          <p className="mt-1.5 text-sm leading-5 text-slate-500">
+            This entry is permanent in the stock movement ledger.
+          </p>
+          <form className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3" onSubmit={submit}>
+            <label className="block text-[13px] font-medium text-slate-700">
+              Product
+              <select className={inputClass} onChange={(event) => setForm({ ...form, productId: event.target.value })} required value={form.productId}>
+                <option value="">Select product</option>
+                {products.map((item) => <option key={item.id} value={item.id}>{item.sku} — {item.name}</option>)}
+              </select>
+            </label>
+            <label className="block text-[13px] font-medium text-slate-700">
+              Warehouse
+              <select className={inputClass} onChange={(event) => setForm({ ...form, warehouseId: event.target.value })} required value={form.warehouseId}>
+                <option value="">Select warehouse</option>
+                {warehouses.map((item) => <option key={item.id} value={item.id}>{item.name}{item.branch ? ` — ${item.branch.name}` : ""}</option>)}
+              </select>
+            </label>
+            <label className="block text-[13px] font-medium text-slate-700">
+              Quantity
+              <input className={inputClass} inputMode="decimal" onChange={(event) => setForm({ ...form, quantity: event.target.value })} required value={form.quantity} />
+            </label>
+            <label className="block text-[13px] font-medium text-slate-700">
+              Reason
+              <input className={inputClass} maxLength={500} onChange={(event) => setForm({ ...form, reason: event.target.value })} required value={form.reason} />
+            </label>
+            <label className="block text-[13px] font-medium text-slate-700">
+              Reference <span className="font-normal text-slate-400">(optional)</span>
+              <input className={inputClass} maxLength={128} onChange={(event) => setForm({ ...form, reference: event.target.value })} value={form.reference} />
+            </label>
+            <div className="flex flex-col justify-end gap-2">
+              <button className="h-11 w-full rounded-xl bg-[var(--app-brand-strong)] px-4 text-sm font-semibold text-white transition hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50" disabled={saving || !products.length || !warehouses.length} type="submit">
+                Review {type === "RETURN" ? "return" : "damage"}
+              </button>
+              {(!products.length || !warehouses.length) && (
+                <p className="text-xs text-slate-500">An active product and warehouse are required.</p>
+              )}
+            </div>
+          </form>
+        </section>
+      )}
+
+      <section className="overflow-hidden rounded-2xl border border-[var(--app-line)] bg-white shadow-sm">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-900">{title} records</h2>
+            <p className="mt-1 text-xs text-slate-500">
+              {pagination.total} {pagination.total === 1 ? "movement" : "movements"}
+            </p>
+          </div>
+        </div>
+        {loading ? (
+          <StatePanel description={`Loading ${title.toLowerCase()} movement history.`} loading title={`Loading ${title.toLowerCase()}`} />
+        ) : entries.length === 0 ? (
+          <StatePanel
+            action={error ? (
+              <button className="h-9 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50" onClick={() => void loadEntries(from, to, pagination.page)} type="button">
+                Try again
+              </button>
+            ) : undefined}
+            description={
+              error
+                ? "Check the connection and retry, or change the date range."
+                : from || to
+                  ? "There are no matching movements in this date range."
+                  : `Recorded ${title.toLowerCase()} will appear here.`
+            }
+            title={error ? "History could not be loaded" : from || to ? "No movements in this range" : `No ${title.toLowerCase()} recorded`}
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[780px] text-left text-sm">
+              <thead className="bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="px-5 py-3.5 sm:px-6">Product</th>
+                  <th className="px-5 py-3.5">Warehouse</th>
+                  <th className="px-5 py-3.5">Quantity</th>
+                  <th className="px-5 py-3.5">Reason / reference</th>
+                  <th className="px-5 py-3.5">Recorded</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {entries.map((entry) => (
+                  <tr className="transition-colors hover:bg-slate-50/70" key={entry.id}>
+                    <td className="px-5 py-4 sm:px-6">
+                      <p className="font-semibold text-slate-900">{entry.inventory.product.name}</p>
+                      <p className="mt-1 font-mono text-xs text-slate-500">{entry.inventory.product.sku}</p>
+                    </td>
+                    <td className="px-5 py-4 text-[13px] text-slate-600">
+                      <p>{entry.inventory.warehouse.name}</p>
+                      <p className="mt-1 text-xs text-slate-400">{entry.inventory.warehouse.branch.name}</p>
+                    </td>
+                    <td className="px-5 py-4">
+                      <div className="flex flex-col items-start gap-1.5">
+                        <StatusBadge tone={type === "RETURN" ? "success" : "danger"}>
+                          {type === "RETURN" ? "Return" : "Damage"}
+                        </StatusBadge>
+                        <span className="font-semibold tabular-nums text-slate-800">{entry.quantityDelta}</span>
+                      </div>
+                    </td>
+                    <td className="max-w-64 px-5 py-4 text-[13px] text-slate-600">
+                      <p className="line-clamp-2">{entry.reason || "—"}</p>
+                      {entry.reference && <p className="mt-1 font-mono text-xs text-slate-400">{entry.reference}</p>}
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-4 text-xs text-slate-500">
+                      {new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(new Date(entry.createdAt))}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <PaginationControls
+          disabled={loading}
+          limit={pagination.limit}
+          onPageChange={(page) => void loadEntries(from, to, page)}
+          page={pagination.page}
+          total={pagination.total}
+          totalPages={pagination.totalPages}
+        />
       </section>
+
+      {isConfirming && (
+        <ConfirmationDialog
+          busy={saving}
+          confirmLabel={`Record ${type === "RETURN" ? "return" : "damage"}`}
+          destructive={type === "DAMAGE"}
+          description={`Record ${form.quantity} units of ${selectedProduct?.name ?? "the selected product"} at ${selectedWarehouse?.name ?? "the selected warehouse"} as a ${type.toLowerCase()}? This will ${type === "RETURN" ? "increase" : "reduce"} the recorded stock balance.`}
+          onCancel={() => setIsConfirming(false)}
+          onConfirm={() => void confirmSubmit()}
+          title={`Confirm ${type === "RETURN" ? "return" : "damage"}`}
+        />
+      )}
     </div>
   );
 }
