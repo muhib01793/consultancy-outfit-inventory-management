@@ -56,7 +56,7 @@ const navigationGroups: { label: string; items: NavigationItem[] }[] = [
     items: [
       { label: "Audit logs", icon: "activity", href: "/audit-logs", superAdminOnly: true },
       { label: "Users & roles", icon: "users", href: "/users", superAdminOnly: true },
-      { label: "Settings", icon: "settings" },
+      { label: "Settings", icon: "settings", href: "/settings" },
     ],
   },
 ];
