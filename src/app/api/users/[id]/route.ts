@@ -8,6 +8,7 @@ import {
   updateUser,
 } from "@/modules/auth/admin-service";
 import { updateUserSchema } from "@/modules/auth/admin-schemas";
+import { uuidSchema } from "@/lib/validation/uuid";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -28,6 +29,12 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
   try {
     const { id } = await context.params;
+    if (!uuidSchema.safeParse(id).success) {
+      return NextResponse.json(
+        { success: false, message: "Invalid user ID." },
+        { status: 400 },
+      );
+    }
     const body: unknown = await request.json();
     const input = updateUserSchema.parse(body);
     if (id === actor.id && input.isActive === false) {

@@ -12,6 +12,7 @@ import {
   updateProduct,
 } from "@/modules/products/service";
 import { authorizeRequest } from "@/lib/auth/authorization";
+import { uuidSchema } from "@/lib/validation/uuid";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -27,6 +28,12 @@ export async function GET(
 
   try {
     const { id } = await context.params;
+    if (!uuidSchema.safeParse(id).success) {
+      return NextResponse.json(
+        { success: false, message: "Invalid product ID." },
+        { status: 400 },
+      );
+    }
 
     const product = await getProductById(id);
 
@@ -61,6 +68,12 @@ export async function PATCH(
 
   try {
     const { id } = await context.params;
+    if (!uuidSchema.safeParse(id).success) {
+      return NextResponse.json(
+        { success: false, message: "Invalid product ID." },
+        { status: 400 },
+      );
+    }
 
     const body: unknown = await request.json();
 

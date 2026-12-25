@@ -13,6 +13,7 @@ import {
   authorizeRequest,
   canAccessBranch,
 } from "@/lib/auth/authorization";
+import { uuidSchema } from "@/lib/validation/uuid";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -27,6 +28,12 @@ export async function GET(
 
   try {
     const { id } = await context.params;
+    if (!uuidSchema.safeParse(id).success) {
+      return NextResponse.json(
+        { success: false, message: "Invalid branch ID." },
+        { status: 400 },
+      );
+    }
     if (
       !access.user?.roleCodes.includes("SUPER_ADMIN") &&
       !(await canAccessBranch(access.user!, id))
@@ -66,6 +73,12 @@ export async function PATCH(
 
   try {
     const { id } = await context.params;
+    if (!uuidSchema.safeParse(id).success) {
+      return NextResponse.json(
+        { success: false, message: "Invalid branch ID." },
+        { status: 400 },
+      );
+    }
     if (
       !access.user?.roleCodes.includes("SUPER_ADMIN") &&
       !(await canAccessBranch(access.user!, id))

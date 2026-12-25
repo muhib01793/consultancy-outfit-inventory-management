@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { uuidSchema } from "../../lib/validation/uuid";
 
-export const transferIdSchema = z.string().uuid();
+export const transferIdSchema = uuidSchema;
 
 const quantity = z
   .string()

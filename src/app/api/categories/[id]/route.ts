@@ -10,14 +10,11 @@ import {
   updateCategory,
 } from "@/modules/categories/service";
 import { authorizeRequest } from "@/lib/auth/authorization";
+import { uuidSchema } from "@/lib/validation/uuid";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
 };
-
-function isValidId(id: string): boolean {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
-}
 
 // GET /api/categories/[id]
 export async function GET(
@@ -30,7 +27,7 @@ export async function GET(
   try {
     const { id } = await context.params;
 
-    if (!isValidId(id)) {
+    if (!uuidSchema.safeParse(id).success) {
       return NextResponse.json(
         { success: false, message: "Invalid category ID." },
         { status: 400 },
@@ -73,7 +70,7 @@ export async function PATCH(
   try {
     const { id } = await context.params;
 
-    if (!isValidId(id)) {
+    if (!uuidSchema.safeParse(id).success) {
       return NextResponse.json(
         { success: false, message: "Invalid category ID." },
         { status: 400 },
