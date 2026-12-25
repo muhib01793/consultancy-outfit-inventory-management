@@ -1,6 +1,22 @@
 
 import { z } from "zod";
 
+const positiveIntegerQuery = (fallback: number, maximum: number) =>
+  z.preprocess(
+    (value) => value === null ? undefined : value,
+    z.coerce.number().int().min(1).max(maximum)
+      .refine(Number.isSafeInteger, "Must be a safe integer.")
+      .default(fallback),
+  );
+
+export const warehouseListQuerySchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  page: positiveIntegerQuery(1, 100000),
+  limit: positiveIntegerQuery(20, 100),
+  branchId: z.string().uuid().optional(),
+  isActive: z.enum(["true", "false"]).transform((value) => value === "true").optional(),
+});
+
 export const createWarehouseSchema = z.object({
   branchId: z.string().uuid("Invalid branch ID."),
 

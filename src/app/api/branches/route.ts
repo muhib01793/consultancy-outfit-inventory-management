@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ZodError } from "zod";
 
-import { createBranchSchema } from "@/modules/branches/schemas";
+import { branchListQuerySchema, createBranchSchema } from "@/modules/branches/schemas";
 import {
   BranchConflictError,
   createBranch,
@@ -17,51 +17,29 @@ export async function GET(request: NextRequest) {
   try {
     const params = request.nextUrl.searchParams;
 
-    const search = params.get("search")?.trim() || undefined;
-    const page = Number(params.get("page") ?? 1);
-    const limit = Number(params.get("limit") ?? 20);
-    const activeParam = params.get("isActive");
-
-    if (
-      !Number.isInteger(page) ||
-      page < 1 ||
-      !Number.isInteger(limit) ||
-      limit < 1 ||
-      limit > 100
-    ) {
+    const validation = branchListQuerySchema.safeParse({
+      search: params.get("search") ?? undefined,
+      page: params.get("page"),
+      limit: params.get("limit"),
+      isActive: params.get("isActive") ?? undefined,
+    });
+    if (!validation.success) {
       return NextResponse.json(
         {
           success: false,
-          message: "Invalid pagination parameters.",
-        },
-        { status: 400 },
-      );
-    }
-
-    if (
-      activeParam !== null &&
-      activeParam !== "true" &&
-      activeParam !== "false"
-    ) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "isActive must be true or false.",
+          message: "Invalid query parameters.",
+          errors: validation.error.issues,
         },
         { status: 400 },
       );
     }
 
     const result = await getBranches({
-      search,
-      page,
-      limit,
+      ...validation.data,
+      search: validation.data.search || undefined,
       ...(access.user?.roleCodes.includes("SUPER_ADMIN")
         ? {}
         : { branchIds: access.user?.branchIds ?? [] }),
-      ...(activeParam !== null && {
-        isActive: activeParam === "true",
-      }),
     });
 
     return NextResponse.json({

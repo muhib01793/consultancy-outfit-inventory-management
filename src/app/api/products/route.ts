@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ZodError } from "zod";
 
-import { createProductSchema } from "@/modules/products/schemas";
+import { createProductSchema, productListQuerySchema } from "@/modules/products/schemas";
 import {
   createProduct,
   getProducts,
@@ -10,22 +10,6 @@ import {
   InvalidProductCategoryError,
 } from "@/modules/products/service";
 import { authorizeRequest } from "@/lib/auth/authorization";
-
-function getPositiveInteger(
-  value: string | null,
-  fallback: number,
-  maximum: number,
-): number {
-  if (!value) return fallback;
-
-  const parsed = Number(value);
-
-  if (!Number.isSafeInteger(parsed) || parsed < 1) {
-    return fallback;
-  }
-
-  return Math.min(parsed, maximum);
-}
 
 // GET /api/products
 export async function GET(request: NextRequest) {
@@ -35,47 +19,26 @@ export async function GET(request: NextRequest) {
   try {
     const searchParams = request.nextUrl.searchParams;
 
-    const search = searchParams.get("search")?.trim() || undefined;
-
-    const page = getPositiveInteger(
-      searchParams.get("page"),
-      1,
-      100000,
-    );
-
-    const limit = getPositiveInteger(
-      searchParams.get("limit"),
-      20,
-      100,
-    );
-
-    const categoryId = searchParams.get("categoryId") || undefined;
-
-    const activeParam = searchParams.get("isActive");
-
-    if (
-      activeParam !== null &&
-      activeParam !== "true" &&
-      activeParam !== "false"
-    ) {
+    const validation = productListQuerySchema.safeParse({
+      search: searchParams.get("search") ?? undefined,
+      page: searchParams.get("page"),
+      limit: searchParams.get("limit"),
+      categoryId: searchParams.get("categoryId") ?? undefined,
+      isActive: searchParams.get("isActive") ?? undefined,
+    });
+    if (!validation.success) {
       return NextResponse.json(
         {
           success: false,
-          message: "isActive must be true or false.",
+          message: "Invalid query parameters.",
+          errors: validation.error.issues,
         },
         { status: 400 },
       );
     }
-
-    const isActive =
-      activeParam === null ? undefined : activeParam === "true";
-
     const result = await getProducts({
-      search,
-      page,
-      limit,
-      categoryId,
-      isActive,
+      ...validation.data,
+      search: validation.data.search || undefined,
     });
 
     return NextResponse.json({

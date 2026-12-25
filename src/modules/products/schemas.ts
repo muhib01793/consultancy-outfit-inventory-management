@@ -1,6 +1,22 @@
 
 import { z } from "zod";
 
+const positiveIntegerQuery = (fallback: number, maximum: number) =>
+  z.preprocess(
+    (value) => value === null ? undefined : value,
+    z.coerce.number().int().min(1).max(maximum)
+      .refine(Number.isSafeInteger, "Must be a safe integer.")
+      .default(fallback),
+  );
+
+export const productListQuerySchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  page: positiveIntegerQuery(1, 100000),
+  limit: positiveIntegerQuery(20, 100),
+  categoryId: z.string().uuid().optional(),
+  isActive: z.enum(["true", "false"]).transform((value) => value === "true").optional(),
+});
+
 export const createProductSchema = z.object({
   sku: z
     .string()

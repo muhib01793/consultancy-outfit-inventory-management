@@ -1,6 +1,21 @@
 
 import { z } from "zod";
 
+const positiveIntegerQuery = (fallback: number, maximum: number) =>
+  z.preprocess(
+    (value) => value === null ? undefined : value,
+    z.coerce.number().int().min(1).max(maximum)
+      .refine(Number.isSafeInteger, "Must be a safe integer.")
+      .default(fallback),
+  );
+
+export const branchListQuerySchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  page: positiveIntegerQuery(1, 100000),
+  limit: positiveIntegerQuery(20, 100),
+  isActive: z.enum(["true", "false"]).transform((value) => value === "true").optional(),
+});
+
 export const createBranchSchema = z.object({
   code: z
     .string()
