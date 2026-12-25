@@ -12,7 +12,7 @@ import {
   TransferNotFoundError,
   TransferReferenceError,
 } from "@/modules/transfers/service";
-import { receiveTransferSchema } from "@/modules/transfers/schemas";
+import { receiveTransferSchema, transferIdSchema } from "@/modules/transfers/schemas";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -21,6 +21,12 @@ export async function POST(request: NextRequest, context: RouteContext) {
   if (access.response) return access.response;
   try {
     const { id } = await context.params;
+    if (!transferIdSchema.safeParse(id).success) {
+      return NextResponse.json(
+        { success: false, message: "Invalid transfer ID." },
+        { status: 400 },
+      );
+    }
     const transfer = await getTransfer(id);
     if (
       access.user?.roleCodes.includes("SUPER_ADMIN") !== true &&

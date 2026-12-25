@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export const transferIdSchema = z.string().uuid();
+
 const quantity = z
   .string()
   .trim()

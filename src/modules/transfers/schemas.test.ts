@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createTransferSchema, receiveTransferSchema } from "./schemas";
+import {
+  createTransferSchema,
+  receiveTransferSchema,
+  transferIdSchema,
+} from "./schemas";
 
 const sourceWarehouseId = "11111111-1111-4111-8111-111111111111";
 const destinationWarehouseId = "22222222-2222-4222-8222-222222222222";
@@ -25,5 +29,10 @@ describe("transfer schemas", () => {
     expect(receiveTransferSchema.safeParse({
       items: [{ productId, quantity: "0" }],
     }).success).toBe(false);
+  });
+
+  it("validates transfer path IDs", () => {
+    expect(transferIdSchema.safeParse(sourceWarehouseId).success).toBe(true);
+    expect(transferIdSchema.safeParse("not-a-uuid").success).toBe(false);
   });
 });

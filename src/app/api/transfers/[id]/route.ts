@@ -8,6 +8,7 @@ import {
   getTransfer,
   TransferNotFoundError,
 } from "@/modules/transfers/service";
+import { transferIdSchema } from "@/modules/transfers/schemas";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -17,7 +18,7 @@ export async function GET(_request: Request, context: RouteContext) {
 
   try {
     const { id } = await context.params;
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    if (!transferIdSchema.safeParse(id).success) {
       return NextResponse.json(
         { success: false, message: "Invalid transfer ID." },
         { status: 400 },
