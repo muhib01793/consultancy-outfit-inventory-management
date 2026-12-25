@@ -78,7 +78,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const category = await createCategory(validation.data);
+    const category = await createCategory(validation.data, access.user!.id);
 
     return NextResponse.json(
       {

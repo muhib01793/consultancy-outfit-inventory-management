@@ -90,7 +90,7 @@ export async function PATCH(
       );
     }
 
-    const warehouse = await updateWarehouse(id, input);
+    const warehouse = await updateWarehouse(id, input, access.user!.id);
 
     return NextResponse.json({
       success: true,

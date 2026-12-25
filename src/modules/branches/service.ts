@@ -2,6 +2,7 @@
 import "server-only";
 
 import { Prisma } from "@/generated/prisma/client";
+import { writeAuditLog } from "@/lib/audit/write";
 import { prisma } from "@/lib/database/prisma";
 
 import type {
@@ -51,15 +52,25 @@ function isRecordNotFoundError(error: unknown): boolean {
   );
 }
 
-export async function createBranch(input: CreateBranchInput) {
+export async function createBranch(input: CreateBranchInput, actorId: string) {
   try {
-    return await prisma.branch.create({
-      data: {
-        code: input.code,
-        name: input.name,
-        isActive: input.isActive ?? true,
-      },
-      select: branchSelect,
+    return await prisma.$transaction(async (transaction) => {
+      const branch = await transaction.branch.create({
+        data: {
+          code: input.code,
+          name: input.name,
+          isActive: input.isActive ?? true,
+        },
+        select: branchSelect,
+      });
+      await writeAuditLog(transaction, {
+        actorId,
+        action: "branch.create",
+        entityType: "Branch",
+        entityId: branch.id,
+        details: { code: branch.code, name: branch.name },
+      });
+      return branch;
     });
   } catch (error) {
     if (isUniqueConstraintError(error)) {
@@ -131,18 +142,29 @@ export async function getBranchById(id: string) {
 export async function updateBranch(
   id: string,
   input: UpdateBranchInput,
+  actorId: string,
 ) {
   try {
-    return await prisma.branch.update({
-      where: { id },
-      data: {
-        ...(input.code !== undefined && { code: input.code }),
-        ...(input.name !== undefined && { name: input.name }),
-        ...(input.isActive !== undefined && {
-          isActive: input.isActive,
-        }),
-      },
-      select: branchSelect,
+    return await prisma.$transaction(async (transaction) => {
+      const branch = await transaction.branch.update({
+        where: { id },
+        data: {
+          ...(input.code !== undefined && { code: input.code }),
+          ...(input.name !== undefined && { name: input.name }),
+          ...(input.isActive !== undefined && {
+            isActive: input.isActive,
+          }),
+        },
+        select: branchSelect,
+      });
+      await writeAuditLog(transaction, {
+        actorId,
+        action: "branch.update",
+        entityType: "Branch",
+        entityId: branch.id,
+        details: { fields: Object.keys(input) },
+      });
+      return branch;
     });
   } catch (error) {
     if (isUniqueConstraintError(error)) {
@@ -157,6 +179,6 @@ export async function updateBranch(
   }
 }
 
-export async function setBranchStatus(id: string, isActive: boolean) {
-  return updateBranch(id, { isActive });
+export async function setBranchStatus(id: string, isActive: boolean, actorId: string) {
+  return updateBranch(id, { isActive }, actorId);
 }

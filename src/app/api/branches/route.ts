@@ -87,7 +87,7 @@ export async function POST(request: NextRequest) {
     const body: unknown = await request.json();
     const input = createBranchSchema.parse(body);
 
-    const branch = await createBranch(input);
+    const branch = await createBranch(input, access.user!.id);
 
     return NextResponse.json(
       {

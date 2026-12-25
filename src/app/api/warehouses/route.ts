@@ -96,7 +96,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const warehouse = await createWarehouse(input);
+    const warehouse = await createWarehouse(input, access.user!.id);
 
     return NextResponse.json(
       {

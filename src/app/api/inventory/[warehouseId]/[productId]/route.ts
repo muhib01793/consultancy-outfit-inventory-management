@@ -101,6 +101,7 @@ export async function PATCH(
       access.params!.warehouseId,
       access.params!.productId,
       validation.data.reorderLevel,
+      access.user!.id,
     );
     return NextResponse.json({
       success: true,

@@ -94,7 +94,7 @@ export async function PATCH(
       );
     }
 
-    const category = await updateCategory(id, validation.data);
+    const category = await updateCategory(id, validation.data, access.user!.id);
 
     return NextResponse.json({
       success: true,

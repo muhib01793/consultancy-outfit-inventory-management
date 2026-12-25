@@ -2,6 +2,7 @@
 import "server-only";
 
 import { Prisma } from "@/generated/prisma/client";
+import { writeAuditLog } from "@/lib/audit/write";
 import { prisma } from "@/lib/database/prisma";
 import { buildWarehouseWhere } from "./query";
 
@@ -86,17 +87,27 @@ async function validateBranch(branchId: string | undefined) {
   }
 }
 
-export async function createWarehouse(input: CreateWarehouseInput) {
+export async function createWarehouse(input: CreateWarehouseInput, actorId: string) {
   try {
     await validateBranch(input.branchId);
 
-    return await prisma.warehouse.create({
-      data: {
-        branchId: input.branchId,
-        name: input.name,
-        isActive: input.isActive ?? true,
-      },
-      select: warehouseSelect,
+    return await prisma.$transaction(async (transaction) => {
+      const warehouse = await transaction.warehouse.create({
+        data: {
+          branchId: input.branchId,
+          name: input.name,
+          isActive: input.isActive ?? true,
+        },
+        select: warehouseSelect,
+      });
+      await writeAuditLog(transaction, {
+        actorId,
+        action: "warehouse.create",
+        entityType: "Warehouse",
+        entityId: warehouse.id,
+        details: { name: warehouse.name, branchId: warehouse.branchId },
+      });
+      return warehouse;
     });
   } catch (error) {
     if (isUniqueConstraintError(error)) {
@@ -158,24 +169,35 @@ export async function getWarehouseById(id: string) {
 export async function updateWarehouse(
   id: string,
   input: UpdateWarehouseInput,
+  actorId: string,
 ) {
   try {
     await validateBranch(input.branchId);
 
-    return await prisma.warehouse.update({
-      where: { id },
-      data: {
-        ...(input.branchId !== undefined && {
-          branchId: input.branchId,
-        }),
-        ...(input.name !== undefined && {
-          name: input.name,
-        }),
-        ...(input.isActive !== undefined && {
-          isActive: input.isActive,
-        }),
-      },
-      select: warehouseSelect,
+    return await prisma.$transaction(async (transaction) => {
+      const warehouse = await transaction.warehouse.update({
+        where: { id },
+        data: {
+          ...(input.branchId !== undefined && {
+            branchId: input.branchId,
+          }),
+          ...(input.name !== undefined && {
+            name: input.name,
+          }),
+          ...(input.isActive !== undefined && {
+            isActive: input.isActive,
+          }),
+        },
+        select: warehouseSelect,
+      });
+      await writeAuditLog(transaction, {
+        actorId,
+        action: "warehouse.update",
+        entityType: "Warehouse",
+        entityId: warehouse.id,
+        details: { fields: Object.keys(input) },
+      });
+      return warehouse;
     });
   } catch (error) {
     if (isUniqueConstraintError(error)) {
@@ -193,6 +215,7 @@ export async function updateWarehouse(
 export async function setWarehouseStatus(
   id: string,
   isActive: boolean,
+  actorId: string,
 ) {
-  return updateWarehouse(id, { isActive });
+  return updateWarehouse(id, { isActive }, actorId);
 }

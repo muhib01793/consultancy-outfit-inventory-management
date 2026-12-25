@@ -116,7 +116,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const product = await createProduct(validation.data);
+    const product = await createProduct(validation.data, access.user!.id);
 
     return NextResponse.json(
       {

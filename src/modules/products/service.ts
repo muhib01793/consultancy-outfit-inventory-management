@@ -2,6 +2,7 @@
 import "server-only";
 
 import { Prisma } from "@/generated/prisma/client";
+import { writeAuditLog } from "@/lib/audit/write";
 import { prisma } from "@/lib/database/prisma";
 
 import type {
@@ -88,21 +89,31 @@ async function validateCategory(categoryId: string | null | undefined) {
   }
 }
 
-export async function createProduct(input: CreateProductInput) {
+export async function createProduct(input: CreateProductInput, actorId: string) {
   try {
     await validateCategory(input.categoryId);
 
-    return await prisma.product.create({
-      data: {
-        sku: input.sku,
-        name: input.name,
-        categoryId: input.categoryId ?? null,
-        brand: input.brand ?? null,
-        description: input.description ?? null,
-        unit: input.unit ?? "pcs",
-        isActive: input.isActive ?? true,
-      },
-      select: productSelect,
+    return await prisma.$transaction(async (transaction) => {
+      const product = await transaction.product.create({
+        data: {
+          sku: input.sku,
+          name: input.name,
+          categoryId: input.categoryId ?? null,
+          brand: input.brand ?? null,
+          description: input.description ?? null,
+          unit: input.unit ?? "pcs",
+          isActive: input.isActive ?? true,
+        },
+        select: productSelect,
+      });
+      await writeAuditLog(transaction, {
+        actorId,
+        action: "product.create",
+        entityType: "Product",
+        entityId: product.id,
+        details: { sku: product.sku, name: product.name },
+      });
+      return product;
     });
   } catch (error) {
     if (isUniqueConstraintError(error)) {
@@ -177,28 +188,39 @@ export async function getProductById(id: string) {
 export async function updateProduct(
   id: string,
   input: UpdateProductInput,
+  actorId: string,
 ) {
   try {
     await validateCategory(input.categoryId);
 
-    return await prisma.product.update({
-      where: { id },
-      data: {
-        ...(input.sku !== undefined && { sku: input.sku }),
-        ...(input.name !== undefined && { name: input.name }),
-        ...(input.categoryId !== undefined && {
-          categoryId: input.categoryId,
-        }),
-        ...(input.brand !== undefined && { brand: input.brand }),
-        ...(input.description !== undefined && {
-          description: input.description,
-        }),
-        ...(input.unit !== undefined && { unit: input.unit }),
-        ...(input.isActive !== undefined && {
-          isActive: input.isActive,
-        }),
-      },
-      select: productSelect,
+    return await prisma.$transaction(async (transaction) => {
+      const product = await transaction.product.update({
+        where: { id },
+        data: {
+          ...(input.sku !== undefined && { sku: input.sku }),
+          ...(input.name !== undefined && { name: input.name }),
+          ...(input.categoryId !== undefined && {
+            categoryId: input.categoryId,
+          }),
+          ...(input.brand !== undefined && { brand: input.brand }),
+          ...(input.description !== undefined && {
+            description: input.description,
+          }),
+          ...(input.unit !== undefined && { unit: input.unit }),
+          ...(input.isActive !== undefined && {
+            isActive: input.isActive,
+          }),
+        },
+        select: productSelect,
+      });
+      await writeAuditLog(transaction, {
+        actorId,
+        action: "product.update",
+        entityType: "Product",
+        entityId: product.id,
+        details: { fields: Object.keys(input) },
+      });
+      return product;
     });
   } catch (error) {
     if (isUniqueConstraintError(error)) {
@@ -213,6 +235,6 @@ export async function updateProduct(
   }
 }
 
-export async function setProductStatus(id: string, isActive: boolean) {
-  return updateProduct(id, { isActive });
+export async function setProductStatus(id: string, isActive: boolean, actorId: string) {
+  return updateProduct(id, { isActive }, actorId);
 }

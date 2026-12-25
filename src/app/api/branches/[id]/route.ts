@@ -78,7 +78,7 @@ export async function PATCH(
     const body: unknown = await request.json();
     const input = updateBranchSchema.parse(body);
 
-    const branch = await updateBranch(id, input);
+    const branch = await updateBranch(id, input, access.user!.id);
 
     return NextResponse.json({
       success: true,

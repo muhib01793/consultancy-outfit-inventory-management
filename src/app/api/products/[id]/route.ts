@@ -77,7 +77,7 @@ export async function PATCH(
       );
     }
 
-    const product = await updateProduct(id, validation.data);
+    const product = await updateProduct(id, validation.data, access.user!.id);
 
     return NextResponse.json({
       success: true,

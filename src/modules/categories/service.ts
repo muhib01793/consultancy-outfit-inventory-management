@@ -2,6 +2,7 @@
 import "server-only";
 
 import { Prisma } from "@/generated/prisma/client";
+import { writeAuditLog } from "@/lib/audit/write";
 import { prisma } from "@/lib/database/prisma";
 import type {
   CreateCategoryInput,
@@ -46,15 +47,25 @@ function isUniqueConstraintError(error: unknown): boolean {
 /**
  * Create a new category.
  */
-export async function createCategory(input: CreateCategoryInput) {
+export async function createCategory(input: CreateCategoryInput, actorId: string) {
   try {
-    return await prisma.category.create({
-      data: {
-        name: input.name,
-        description: input.description ?? null,
-        isActive: input.isActive ?? true,
-      },
-      select: categorySelect,
+    return await prisma.$transaction(async (transaction) => {
+      const category = await transaction.category.create({
+        data: {
+          name: input.name,
+          description: input.description ?? null,
+          isActive: input.isActive ?? true,
+        },
+        select: categorySelect,
+      });
+      await writeAuditLog(transaction, {
+        actorId,
+        action: "category.create",
+        entityType: "Category",
+        entityId: category.id,
+        details: { name: category.name },
+      });
+      return category;
     });
   } catch (error) {
     if (isUniqueConstraintError(error)) {
@@ -145,22 +156,33 @@ export async function getCategoryById(id: string) {
 export async function updateCategory(
   id: string,
   input: UpdateCategoryInput,
+  actorId: string,
 ) {
   try {
-    return await prisma.category.update({
-      where: { id },
-      data: {
-        ...(input.name !== undefined && {
-          name: input.name,
-        }),
-        ...(input.description !== undefined && {
-          description: input.description,
-        }),
-        ...(input.isActive !== undefined && {
-          isActive: input.isActive,
-        }),
-      },
-      select: categorySelect,
+    return await prisma.$transaction(async (transaction) => {
+      const category = await transaction.category.update({
+        where: { id },
+        data: {
+          ...(input.name !== undefined && {
+            name: input.name,
+          }),
+          ...(input.description !== undefined && {
+            description: input.description,
+          }),
+          ...(input.isActive !== undefined && {
+            isActive: input.isActive,
+          }),
+        },
+        select: categorySelect,
+      });
+      await writeAuditLog(transaction, {
+        actorId,
+        action: "category.update",
+        entityType: "Category",
+        entityId: category.id,
+        details: { fields: Object.keys(input) },
+      });
+      return category;
     });
   } catch (error) {
     if (isUniqueConstraintError(error)) {
@@ -184,6 +206,7 @@ export async function updateCategory(
 export async function setCategoryStatus(
   id: string,
   isActive: boolean,
+  actorId: string,
 ) {
-  return updateCategory(id, { isActive });
+  return updateCategory(id, { isActive }, actorId);
 }

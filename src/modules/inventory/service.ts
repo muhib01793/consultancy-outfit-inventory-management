@@ -475,6 +475,7 @@ export async function updateInventoryReorderLevel(
   warehouseId: string,
   productId: string,
   reorderLevel: string,
+  actorId: string,
 ) {
   return prisma.$transaction(async (transaction) => {
     const [warehouse, product] = await Promise.all([
@@ -506,6 +507,13 @@ export async function updateInventoryReorderLevel(
         reorderLevel: true,
         updatedAt: true,
       },
+    });
+    await writeAuditLog(transaction, {
+      actorId,
+      action: "inventory.reorder_level.update",
+      entityType: "Inventory",
+      entityId: `${warehouseId}:${productId}`,
+      details: { warehouseId, productId, reorderLevel: record.reorderLevel.toString() },
     });
     return {
       ...record,
