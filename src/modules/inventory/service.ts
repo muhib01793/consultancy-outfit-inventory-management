@@ -208,7 +208,7 @@ export async function getInventoryDetails(warehouseId: string, productId: string
           reason: true,
           reference: true,
           createdAt: true,
-          actor: { select: { id: true, name: true, email: true } },
+          actor: { select: { id: true, name: true } },
         },
       },
     },
@@ -270,7 +270,7 @@ export async function listStockMovements(
         reason: true,
         reference: true,
         createdAt: true,
-        actor: { select: { id: true, name: true, email: true } },
+        actor: { select: { id: true, name: true } },
         inventory: {
           select: {
             product: { select: { name: true, sku: true } },
