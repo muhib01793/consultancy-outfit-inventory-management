@@ -52,6 +52,22 @@ export const createRoleSchema = z.object({
     .refine((codes) => new Set(codes).size === codes.length, "Duplicate permissions are not allowed."),
 });
 
+export const updateRoleSchema = z
+  .object({
+    code: z.string().trim().min(2).max(64).regex(/^[A-Z][A-Z0-9_]*$/).optional(),
+    name: z.string().trim().min(2).max(120).optional(),
+    description: z.string().trim().max(500).nullable().optional(),
+    permissionCodes: z
+    .array(z.string().trim().min(3).max(100).regex(/^[a-z][a-z0-9.*_-]*$/))
+    .max(100)
+    .refine((codes) => new Set(codes).size === codes.length, "Duplicate permissions are not allowed.")
+    .optional(),
+  })
+  .refine((data) => Object.values(data).some((value) => value !== undefined), {
+    message: "At least one field must be provided for update.",
+  });
+
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 export type UpdateUserInput = z.infer<typeof updateUserSchema>;
 export type CreateRoleInput = z.infer<typeof createRoleSchema>;
+export type UpdateRoleInput = z.infer<typeof updateRoleSchema>;

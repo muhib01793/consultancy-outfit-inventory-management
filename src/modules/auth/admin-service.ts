@@ -1,11 +1,13 @@
 import "server-only";
 
 import { Prisma } from "@/generated/prisma/client";
+import { writeAuditLog } from "@/lib/audit/write";
 import { hashPassword } from "@/lib/auth/password";
 import { prisma } from "@/lib/database/prisma";
 import type {
   CreateRoleInput,
   CreateUserInput,
+  UpdateRoleInput,
   UpdateUserInput,
 } from "./admin-schemas";
 
@@ -20,6 +22,13 @@ export class AdminReferenceError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "AdminReferenceError";
+  }
+}
+
+export class AdminNotFoundError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AdminNotFoundError";
   }
 }
 
@@ -47,7 +56,7 @@ export async function listUsers() {
   });
 }
 
-export async function createUser(input: CreateUserInput) {
+export async function createUser(input: CreateUserInput, actorId: string) {
   const passwordHash = await hashPassword(input.password);
   try {
     return await prisma.$transaction(async (transaction) => {
@@ -71,6 +80,13 @@ export async function createUser(input: CreateUserInput) {
         },
         select: userSelect,
       });
+      await writeAuditLog(transaction, {
+        actorId,
+        action: "user.create",
+        entityType: "User",
+        entityId: user.id,
+        details: { name: user.name, email: user.email },
+      });
       return user;
     });
   } catch (error) {
@@ -79,7 +95,7 @@ export async function createUser(input: CreateUserInput) {
   }
 }
 
-export async function updateUser(id: string, input: UpdateUserInput) {
+export async function updateUser(id: string, input: UpdateUserInput, actorId: string) {
   const passwordHash = input.password ? await hashPassword(input.password) : undefined;
   try {
     return await prisma.$transaction(async (transaction) => {
@@ -143,7 +159,7 @@ export async function updateUser(id: string, input: UpdateUserInput) {
         }
       }
 
-      return transaction.user.update({
+      const user = await transaction.user.update({
         where: { id },
         data: {
           ...(input.name !== undefined && { name: input.name }),
@@ -156,6 +172,14 @@ export async function updateUser(id: string, input: UpdateUserInput) {
         },
         select: userSelect,
       });
+      await writeAuditLog(transaction, {
+        actorId,
+        action: "user.update",
+        entityType: "User",
+        entityId: user.id,
+        details: { fields: Object.keys(input) },
+      });
+      return user;
     });
   } catch (error) {
     if (isUniqueConstraintError(error)) throw new AdminConflictError("An account with this email already exists.");
@@ -178,7 +202,7 @@ export async function listRoles() {
   });
 }
 
-export async function createRole(input: CreateRoleInput) {
+export async function createRole(input: CreateRoleInput, actorId: string) {
   try {
     return await prisma.$transaction(async (transaction) => {
       const permissions = await Promise.all(
@@ -191,7 +215,7 @@ export async function createRole(input: CreateRoleInput) {
           }),
         ),
       );
-      return transaction.role.create({
+      const role = await transaction.role.create({
         data: {
           code: input.code,
           name: input.name,
@@ -206,9 +230,88 @@ export async function createRole(input: CreateRoleInput) {
           permissions: { select: { permission: { select: { code: true } } } },
         },
       });
+      await writeAuditLog(transaction, {
+        actorId,
+        action: "role.create",
+        entityType: "Role",
+        entityId: role.id,
+        details: { code: role.code, name: role.name, permissionCodes: input.permissionCodes },
+      });
+      return role;
     });
   } catch (error) {
     if (isUniqueConstraintError(error)) throw new AdminConflictError("A role with this code already exists.");
+    throw error;
+  }
+}
+
+export async function updateRole(id: string, input: UpdateRoleInput, actorId: string) {
+  try {
+    return await prisma.$transaction(async (transaction) => {
+      const existing = await transaction.role.findUnique({
+        where: { id },
+        select: { id: true, code: true, isSystem: true },
+      });
+      if (!existing) throw new AdminNotFoundError("Role not found.");
+      if (existing.isSystem || existing.code === "SUPER_ADMIN") {
+        throw new AdminConflictError("System roles cannot be edited.");
+      }
+
+      let permissionIds: string[] | undefined;
+      if (input.permissionCodes !== undefined) {
+        const permissions = await Promise.all(
+          input.permissionCodes.map((code) =>
+            transaction.permission.upsert({
+              where: { code },
+              create: { code, name: code },
+              update: {},
+              select: { id: true },
+            }),
+          ),
+        );
+        permissionIds = permissions.map(({ id: permissionId }) => permissionId);
+        await transaction.rolePermission.deleteMany({ where: { roleId: id } });
+        if (permissionIds.length) {
+          await transaction.rolePermission.createMany({
+            data: permissionIds.map((permissionId) => ({ roleId: id, permissionId })),
+          });
+        }
+      }
+
+      const role = await transaction.role.update({
+        where: { id },
+        data: {
+          ...(input.code !== undefined && { code: input.code }),
+          ...(input.name !== undefined && { name: input.name }),
+          ...(input.description !== undefined && { description: input.description }),
+        },
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          description: true,
+          isSystem: true,
+          _count: { select: { users: true } },
+          permissions: { select: { permission: { select: { code: true, name: true } } } },
+        },
+      });
+      await writeAuditLog(transaction, {
+        actorId,
+        action: "role.update",
+        entityType: "Role",
+        entityId: role.id,
+        details: {
+          code: role.code,
+          fields: Object.keys(input),
+          ...(input.permissionCodes !== undefined && { permissionCodes: input.permissionCodes }),
+        },
+      });
+      return role;
+    });
+  } catch (error) {
+    if (isUniqueConstraintError(error)) {
+      throw new AdminConflictError("A role with this code already exists.");
+    }
     throw error;
   }
 }

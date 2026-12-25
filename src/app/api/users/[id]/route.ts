@@ -37,7 +37,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       );
     }
 
-    const user = await updateUser(id, input);
+    const user = await updateUser(id, input, actor.id);
     if (!user) {
       return NextResponse.json(
         { success: false, message: "User not found." },

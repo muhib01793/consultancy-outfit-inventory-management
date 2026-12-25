@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
   try {
     const body: unknown = await request.json();
     const input = createUserSchema.parse(body);
-    const user = await createUser(input);
+    const user = await createUser(input, access.user!.id);
     return NextResponse.json(
       { success: true, message: "User created successfully.", data: user },
       { status: 201 },

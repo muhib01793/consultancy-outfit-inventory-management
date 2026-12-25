@@ -59,6 +59,7 @@ export default function UsersPage() {
   const [userForm, setUserForm] = useState<UserForm>(blankUser);
   const [roleForm, setRoleForm] = useState({ code: "", name: "", description: "", permissionCodes: "" });
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingRoleId, setEditingRoleId] = useState<string | null>(null);
   const [pendingUser, setPendingUser] = useState<UserItem | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -155,6 +156,23 @@ export default function UsersPage() {
     setUserForm(blankUser);
   }
 
+  function editRole(role: RoleItem) {
+    setError("");
+    setMessage("");
+    setEditingRoleId(role.id);
+    setRoleForm({
+      code: role.code,
+      name: role.name,
+      description: role.description ?? "",
+      permissionCodes: role.permissions.map(({ permission }) => permission.code).join("\n"),
+    });
+  }
+
+  function cancelRoleEdit() {
+    setEditingRoleId(null);
+    setRoleForm({ code: "", name: "", description: "", permissionCodes: "" });
+  }
+
   async function saveUser(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
@@ -203,14 +221,14 @@ export default function UsersPage() {
     }
   }
 
-  async function createRole(event: FormEvent<HTMLFormElement>) {
+  async function saveRole(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
     setError("");
     setMessage("");
     try {
-      const response = await fetch("/api/roles", {
-        method: "POST",
+      const response = await fetch(editingRoleId ? `/api/roles/${editingRoleId}` : "/api/roles", {
+        method: editingRoleId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           code: roleForm.code,
@@ -220,12 +238,12 @@ export default function UsersPage() {
         }),
       });
       const result = await response.json();
-      if (!response.ok || !result.success) throw new Error(result.message || "Unable to create role.");
+      if (!response.ok || !result.success) throw new Error(result.message || "Unable to save role.");
       setMessage(result.message);
-      setRoleForm({ code: "", name: "", description: "", permissionCodes: "" });
+      cancelRoleEdit();
       await refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to create role.");
+      setError(caught instanceof Error ? caught.message : "Unable to save role.");
     } finally {
       setSaving(false);
     }
@@ -352,10 +370,10 @@ export default function UsersPage() {
 
             <section className="rounded-2xl border border-[var(--app-line)] bg-white p-5 shadow-sm sm:p-6">
               <div className="mb-5">
-                <h2 className="text-base font-semibold text-slate-900">Create a role</h2>
+                <h2 className="text-base font-semibold text-slate-900">{editingRoleId ? "Edit role" : "Create a role"}</h2>
                 <p className="mt-1 text-sm text-slate-500">Define a reusable role and its permission codes.</p>
               </div>
-              <form className="space-y-4" onSubmit={createRole}>
+              <form className="space-y-4" onSubmit={saveRole}>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className={labelClass}>
                     Role code
@@ -375,9 +393,12 @@ export default function UsersPage() {
                   <textarea className="mt-1.5 block min-h-36 w-full rounded-xl border border-slate-200 p-3 font-mono text-sm shadow-sm outline-none transition placeholder:font-sans placeholder:text-slate-400 focus:border-[var(--app-brand)] focus:ring-4 focus:ring-emerald-500/10 disabled:bg-slate-50" disabled={loading || saving} onChange={(event) => setRoleForm((current) => ({ ...current, permissionCodes: event.target.value }))} placeholder={"inventory.read\ninventory.write"} value={roleForm.permissionCodes} />
                   <span className="mt-1 block text-xs font-normal leading-5 text-slate-400">Codes not already defined are registered when this role is created.</span>
                 </label>
-                <button className="h-10 w-full rounded-xl border border-emerald-200 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-60" disabled={saving || loading} type="submit">
-                  {saving ? "Saving…" : "Create role"}
-                </button>
+                <div className="flex gap-2">
+                  <button className="h-10 flex-1 rounded-xl border border-emerald-200 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-60" disabled={saving || loading} type="submit">
+                    {saving ? "Saving…" : editingRoleId ? "Save role changes" : "Create role"}
+                  </button>
+                  {editingRoleId && <button className="h-10 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50" onClick={cancelRoleEdit} type="button">Cancel</button>}
+                </div>
               </form>
             </section>
           </div>
@@ -491,7 +512,10 @@ export default function UsersPage() {
                         </div>
                         <p className="mt-1 break-all font-mono text-xs text-slate-500">{role.code}</p>
                       </div>
-                      <span className="shrink-0 text-xs text-slate-500">{role._count.users} user{role._count.users === 1 ? "" : "s"}</span>
+                      <div className="flex shrink-0 flex-col items-end gap-2">
+                        <span className="text-xs text-slate-500">{role._count.users} user{role._count.users === 1 ? "" : "s"}</span>
+                        {!role.isSystem && <button className="text-xs font-semibold text-[var(--app-brand-strong)] hover:text-emerald-900" onClick={() => editRole(role)} type="button">Edit role</button>}
+                      </div>
                     </div>
                     <p className="mt-3 text-sm leading-5 text-slate-500">{role.description || "No description provided."}</p>
                     <details className="mt-4 border-t border-slate-100 pt-3">
