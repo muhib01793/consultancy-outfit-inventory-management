@@ -1,21 +1,33 @@
 # User guide
 
-## Status
+This guide describes available workspace capabilities. Exact access and actions depend on the permissions and branch/warehouse assignments granted to the signed-in user. Ask an administrator to correct missing access; do not share accounts.
 
-The application workflows have not been implemented. This guide describes intended operating principles and will be expanded with exact screens after each module is delivered.
+## Sign-in and access
 
-## Roles and branch scope
+Sign in with the account provisioned by an administrator. Inactive accounts and revoked sessions cannot access protected operations. Contact an administrator if the account is locked or access is unexpectedly lost.
 
-Access is assigned by an administrator. Users should only see branches they are authorized to access. Contact an administrator if a required branch or operation is unavailable; do not share accounts.
+Users and roles are administered by a Super Admin. Users may have branch and warehouse assignments in addition to role permissions. The interface is not a substitute for server-side authorization.
 
-## Inventory records
+## Catalog and locations
 
-All stock changes must be performed through receiving, issuing, adjustment, transfer, sale, return, or other approved workflows. Never edit a balance to conceal a discrepancy. Adjustments require a reason and preserve the original ledger history.
+Use the Products and Categories pages for catalog records, and Branches and Warehouses for operational locations. Where supported, deactivate records instead of trying to remove history. Products/categories are company-wide; operational inventory, purchases, transfers, and reports are limited by assigned locations.
 
-## Transfers
+## Inventory
 
-A transfer request does not put stock into the destination. Follow the configured approval, dispatch, and destination receipt steps. Record actual quantities received and report discrepancies through the receiving workflow.
+Use the inventory and movement screens to review on-hand balances and movement history. Opening stock, receiving, issuing, adjustments, returns, and damage are recorded as stock movements. Provide an accurate reason/reference where requested; do not edit the database or use a balance change to conceal a discrepancy.
 
-## Support and data handling
+## Purchases and transfers
 
-Report unexpected balances or access issues with the relevant record reference and approximate time. Do not include passwords, reset tokens, or sensitive customer/supplier information in support messages.
+Creating a purchase order does not receive stock. Use the receiving action only for quantities physically received. A transfer request/approval does not place stock in the destination; dispatch and destination receipt are distinct steps. Report shortages or discrepancies through the receiving workflow.
+
+## Reports, audit, and notifications
+
+Inventory, purchase, and damage reports apply the user's authorized branch/warehouse scope. CSV export includes only the rows matching the same scope and filters. Purchase report values are derived from entered line costs and quantities and do not include a defined currency or paid status. Damage status is not tracked.
+
+Notifications belong to the current user. Audit log access is restricted to Super Admins with the audit permission.
+
+## Settings and support
+
+The Settings page currently displays account/access information; there are no defined editable system settings. Report unexpected balances or access issues with a record reference and approximate time. Do not include passwords, session tokens, or unnecessary personal/supplier information in support messages.
+
+This guide does not certify any workflow as database-tested. See [testing status](./testing.md).

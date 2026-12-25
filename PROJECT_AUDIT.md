@@ -1,88 +1,51 @@
 # Project audit
 
-## Audit baseline
+## Scope and evidence
 
-- Repository: `muhib01793/consultancy-outfit-inventory-management`
-- Branch: `main`
-- Audited commit: `3eab9e359f1daecf626f1bb274771970c131033a`
-- Worktree was clean before this audit.
-- The configured `origin` fetch and push URLs point to the repository above.
+This audit records repository implementation and verification status. It does not report a live database inspection: the configured environment points to `consultancy_outfit`, a separate `.env.qa` is absent, and no database operations were run. No database records were read, written, migrated, or reset for this audit.
 
-This audit describes the checked-in implementation and the locally configured PostgreSQL database at the time of inspection. Database counts are a snapshot, not application constants.
+Repository checks previously passed: unit tests, TypeScript typecheck, ESLint, and production build. These checks do not prove database-backed workflow correctness. A complete database-backed CRUD/RBAC/workflow audit remains blocked pending safe QA configuration.
 
-## Stack and project structure
+## Implemented capabilities
 
-- Next.js 16.5.3 App Router, React 19.3.1, strict TypeScript, and Tailwind CSS 4.3.3.
-- PostgreSQL with Prisma 7.10.1, `@prisma/adapter-pg`, a generated client under `src/generated/prisma`, and the shared Prisma instance in `src/lib/database/prisma.ts`.
-- Zod 4 validates request bodies and some query parameters.
-- The app is a single Next.js project. There are no separate frontend or backend applications.
-- The source contains a dashboard page and components, four domain modules (categories, products, branches, warehouses), their API route handlers, and the database client.
-- There is no `tests` directory and no test script in `package.json`. CI currently runs dependency installation, Prisma client generation, lint, typecheck, and build.
-- `.env.example` contains a placeholder connection string. `.env` is ignored by Git and is not tracked.
+- Next.js 16 App Router, React 19, TypeScript, PostgreSQL, Prisma 7, Zod 4, and Vitest.
+- Auth.js Credentials authentication with bcrypt password checks, eight-hour maximum JWT sessions, session-version/account-active checks, and account lockout after repeated failed logins.
+- Server-side API permission checks and branch/warehouse assignment scopes. Super Admin-only user/role administration and audit access.
+- Product/category, branch/warehouse, supplier, purchase, inventory, and stock-transfer APIs and workspace pages.
+- Stock movement operations, purchase receiving, and staged transfer operations.
+- User-scoped notifications and audit-log access.
+- Current inventory, purchase, and damage reports. CSV exports stream scoped data in bounded batches and neutralize spreadsheet formula prefixes.
+- Server-side user pagination and validation of important list queries and entity path UUIDs.
 
-## Implemented functionality
+## Static review findings and functional limits
 
-### Dashboard
+- Inventory is modeled as a warehouse/product balance plus stock-movement ledger. Tests cover selected schema/query/CSV logic, but stock arithmetic, transaction rollback/concurrency, and complete business workflows have not been exercised against QA PostgreSQL.
+- Purchase report values are derived from line unit cost and ordered/received quantities. There is no currency field, so those values must not be treated as accounting totals or payment status.
+- Damage is recorded as a stock movement; there is no damage status field or separate status lifecycle.
+- `SystemSetting` is a generic key/value model with no defined editable settings contract. The Settings page is informational; no settings API has been inferred or added.
+- There are no sales, customer, invoice, payment, product-variant, or warehouse-bin modules.
+- Generic hard-delete APIs are not provided; deactivation and restrictive foreign-key behavior preserve referenced history.
+- Role administration upserts permission codes. Unknown codes do not match an API guard unless a handler explicitly checks that code; permission catalog curation remains an admin UX limitation.
+- Static review and the existing unit suite are not an independent security assessment. Deployment-specific TLS/cookie/header/CSP, network rate limiting, database least privilege, monitoring, and recovery controls still need validation.
 
-The home page is a server-rendered, database-backed dashboard. It queries product, branch, warehouse, inventory, and stock-movement data, displays empty/error states, and filters recent movement rows through the page search parameter. It does not provide operational forms or module pages. Sidebar entries for modules without pages are explicitly disabled; profile and notification panels explain that those systems are not configured.
+## Verification status
 
-The current dashboard's low-stock note is stale: `Inventory` has a per-warehouse `reorderLevel` field, introduced by the second migration. The dashboard does not yet calculate low-stock or out-of-stock records, and the correct product-versus-location aggregation still needs to be defined and tested.
+| Check | Status |
+|---|---|
+| Unit tests (`npm test`) | Passed in last verified run; database-free |
+| TypeScript (`npm run typecheck`) | Passed in last verified run |
+| ESLint (`npm run lint`) | Passed in last verified run |
+| Production build (`npm run build`) | Passed in last verified run |
+| Prisma schema validation | Passed in last verified run; does not connect to DB |
+| Migration status | Not run; no verified QA URL |
+| CRUD, authorization, session lifecycle, branch isolation | Not database-tested |
+| Inventory, purchase, transfer, return/damage lifecycle | Not database-tested |
+| Browser end-to-end tests | Not configured/run |
 
-### API surface
+## Database safety
 
-| Resource | Collection | Item | Implemented behavior |
-|---|---|---|---|
-| Categories | `GET`, `POST` | `GET`, `PATCH` | Search, pagination, active filter, create, update/deactivate |
-| Products | `GET`, `POST` | `GET`, `PATCH` | Search, pagination, category/active filters, create, update/deactivate |
-| Branches | `GET`, `POST` | `GET`, `PATCH` | Search, pagination, active filter, create, update/deactivate |
-| Warehouses | `GET`, `POST` | `GET`, `PATCH` | Search, pagination, branch/active filters, create, update/deactivate |
-
-These are API endpoints only; corresponding management pages are not implemented. There is no inventory API, stock-changing workflow, transfer, supplier, purchase, user, role, notification, or report API. There are no `DELETE` handlers.
-
-The modules generally keep Prisma operations in server-only service files and use Zod schemas for write input. Query validation and error logging differ among modules; for example, product pagination falls back/clamps invalid values while categories reject invalid query parameters. ID validation is not consistent across item routes.
-
-**Security blocker:** none of the existing API handlers enforces authentication, authorization, or branch scope. Do not expose this application to untrusted networks or treat it as production-ready until server-side access control is implemented and tested.
-
-## Database audit
-
-The Prisma schema currently defines:
-
-- `Branch`, `Warehouse`, `Category`, and `Product` master records.
-- `Inventory`, keyed by warehouse and product, with decimal quantity and reorder level.
-- `StockMovement`, with signed quantity deltas, movement type, optional reason/reference, and a unique optional idempotency key.
-
-There are no user/role/permission, supplier, purchase-order, goods-receipt, transfer, notification, or audit-log models. The existing migration SQL enforces nonnegative inventory balances, nonzero movement deltas, movement-type sign consistency, and restrictive foreign-key deletion for stock history. No schema changes were made during this audit.
-
-`prisma migrate status` connected to the configured local database and reported both existing migrations applied and the schema up to date. A read-only count query observed:
-
-| Table | Rows |
-|---|---:|
-| Category | 1 |
-| Product | 2 |
-| Branch | 1 |
-| Warehouse | 1 |
-| Inventory | 0 |
-| StockMovement | 0 |
-
-The inventory quantity total is therefore zero in this database snapshot. No records were written or changed during the audit.
-
-## Documentation and operational gaps
-
-- `docs/api.md` previously described only category routes even though product, branch, and warehouse API handlers also exist; it has been updated with the actual route surface and limitations.
-- `docs/phase.md` previously marked branch/warehouse and catalog implementation as not started without distinguishing their partial API work from missing UI/security; it has been corrected.
-- `docs/git-workflow.md` previously described a `feature/dashboard` worktree and an unverified remote. The actual audit baseline is `main` with the supplied `origin` verified.
-- Existing architecture, database, security, deployment, and user-guide documents are planning guidance; they do not imply those planned features are implemented.
-- No automated unit, API integration, or browser tests exist yet.
-- Production hosting, secret management, backups/restore verification, and deployment automation are not configured.
-
-## Baseline checks
-
-- `npm run lint`: passed during this audit.
-- `npm run typecheck`: passed during this audit.
-- `prisma migrate status`: passed; database schema is up to date.
-- The most recent implementation validation at this audited commit also reported `npm run build` passing.
-- Automated tests: not available; no test runner or test script is configured.
+The workspace has no `.env.qa`. The default `.env` target is `consultancy_outfit`. No QA migrations, tests, bootstrap operations, or database queries were executed. Do not use the default target for testing. Follow [QA database setup](./docs/qa-database.md) to provision and independently verify `consultancy_outfit_qa`.
 
 ## Release assessment
 
-This is an early development foundation, not a complete or production-ready inventory system. Authentication and branch isolation are the highest-priority blockers. Stock balances currently have no application workflow and must not be changed directly; any future stock operation must atomically record the corresponding movement and update its balance.
+Phase 3 is incomplete. The codebase has meaningful functional implementation and passing database-free checks, but the critical data isolation, authorization, and stock workflows still require real PostgreSQL integration tests on a separate QA database. Production readiness must not be claimed until those tests and deployment/recovery gates pass.

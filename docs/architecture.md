@@ -1,119 +1,45 @@
 # Architecture
 
-## Status and scope
+## Implemented shape
 
-This document records the proposed architecture for the Consultancy Outfit Inventory Management System. It is a design baseline, not evidence that the planned modules have been implemented.
-
-## System boundaries
-
-The first release is a single-company application with multiple branches. Each operational record belongs to a branch and, where applicable, a warehouse. Head Office visibility is granted through explicit permissions; it is not an implicit bypass of authorization.
-
-## Application structure
-
-Use a Next.js App Router application with a modular monolith deployment:
-
-- **Presentation:** route segments, server-rendered pages, client components only for interactive behavior, reusable UI components.
-- **Transport:** Route Handlers expose versionable REST-style endpoints with Zod request validation and consistent response/error formats.
-- **Application services:** domain operations implement use cases and transaction boundaries.
-- **Authorization:** shared server-side permission and branch-scope guards run before data access or mutation.
-- **Persistence:** Prisma repositories/data-access functions backed by PostgreSQL; database constraints complement, but do not replace, application validation.
-- **Background/notifications:** in-app notifications first; isolate future email or job-queue integrations behind service interfaces.
-
-Keep domain modules separated by business capability rather than putting all logic in route handlers. Route handlers should authenticate, validate, authorize, call an application service, and map results to HTTP responses.
-
-## Proposed source layout
+The system is a Next.js App Router modular monolith using server-rendered pages, client components for interactive workspace features, Next.js Route Handlers, domain modules, Prisma, and PostgreSQL. There are no separately deployed frontend or backend services.
 
 ```text
-src/
-  app/
-    (auth)/
-    (dashboard)/
-    api/
-  components/
-    layout/
-    shared/
-    ui/
-  modules/
-    auth/
-    users/
-    roles/
-    branches/
-    products/
-    categories/
-    warehouses/
-    inventory/
-    transfers/
-    suppliers/
-    purchases/
-    sales/
-    reports/
-    notifications/
-    audit/
-  lib/
-    auth/
-    database/
-    permissions/
-    validation/
-    utils/
-  services/
-  hooks/
-  types/
-  config/
-prisma/
-  schema.prisma
-  migrations/
-  seed.ts
-tests/
-  unit/
-  integration/
-  e2e/
-docs/
+Browser
+  -> Next.js page / API Route Handler
+  -> Auth.js session (API handlers also authorize explicitly)
+  -> Zod validation and permission/location scope
+  -> domain service
+  -> Prisma / PostgreSQL
+  -> typed response
 ```
 
-## Domain and transaction boundaries
+The codebase is organized around `src/app` (pages and API routes), `src/components` (shared and workspace UI), `src/modules` (domain schemas/services), and `src/lib` (auth, authorization, database, and shared utilities). Prisma schema and migrations live under `prisma/`.
 
-- Inventory is represented by a balance per warehouse, product (and variant if used), plus an append-only stock movement ledger.
-- Every stock-changing service records its movement and updates the corresponding balance in one database transaction.
-- Use conditional/atomic updates or row locking with a transaction to prevent concurrent issues from making stock negative. Enforce idempotency for retried commands.
-- A transfer is a stateful workflow. Dispatch records stock leaving the source; receipt records stock entering the destination. Destination stock is never increased at approval or dispatch.
-- Goods receipt and sales fulfillment are the inventory mutation points for purchases and sales respectively.
-- Money uses PostgreSQL `Decimal`/Prisma `Decimal`, never binary floating-point.
-- Audit events are written with the associated business operation in the same transaction when feasible.
+## Domain boundaries
 
-## Authorization and branch isolation
+- **Authentication and administration:** Credentials sign-in, session validity checks, user/role administration, and branch/warehouse assignments.
+- **Catalog and organization:** Products, categories, branches, warehouses, and suppliers.
+- **Inventory:** A per-warehouse/product balance and signed stock-movement ledger. Movement, receipt, damage, and return changes are represented through explicit movement operations.
+- **Purchasing:** Supplier purchase orders and receiving.
+- **Transfers:** A stateful warehouse-to-warehouse workflow. Source dispatch and destination receipt are separate operations.
+- **Reports:** Current inventory, purchases, and damage movements, with scoped filters and streamed CSV output.
+- **Operations:** User notifications and protected audit logs.
 
-Authentication establishes a user identity. Authorization is a separate server-side decision based on effective permissions and branch assignments:
+Sales, customer, invoicing, payments, product variants, and warehouse bin/location workflows are not implemented.
 
-1. Determine the operation's required permission.
-2. Resolve requested branch scope from the resource or validated request.
-3. Confirm the user is assigned to that branch, or has an explicit company-wide permission.
-4. Constrain every read and write query to the authorized scope.
+## Security boundaries
 
-Client-side navigation and hidden controls are usability features only. They are never security boundaries. Resource identifiers supplied by a client must be rechecked against authorized branch scope.
+Auth.js protects application pages. API route handlers separately call server-side authorization; client navigation and controls are not authorization boundaries. Permission checks use the authenticated user's current roles, and operational data queries must also intersect branch/warehouse assignments. `SUPER_ADMIN` is an explicit permission bypass.
 
-## Data flow
+Every new route must validate path IDs, query parameters, and bodies; authorize before reading or mutating; constrain data to the resolved location scope; and map known validation/not-found/conflict failures to appropriate HTTP status codes. See [API permissions](./api.md#authentication-and-authorization) and [security status](./security.md).
 
-```text
-Browser -> Next.js page / Route Handler
-       -> Auth session + permission/branch guard
-       -> Zod validation
-       -> Domain application service
-       -> Prisma transaction -> PostgreSQL
-       -> audit/notification records
-       -> typed response
-```
+## Inventory and transaction boundaries
 
-## Operational qualities
+Stock-changing operations must preserve the invariant that an inventory balance and its movement history change atomically. Use a transaction, guarded balance updates, and idempotency keys where clients may retry. A transfer does not add destination stock until the destination receipt step. Purchase order creation does not itself increase stock; receiving does.
 
-- Strict TypeScript and narrow module interfaces.
-- Structured logs with request correlation; do not log passwords, tokens, or unnecessary personal data.
-- Health/readiness checks and migration execution are deployment responsibilities.
-- Tests cover domain invariants and cross-branch authorization at the service/API layer.
-- Add caching only for data whose authorization and invalidation semantics are explicit.
+The schema and unit-level checks establish parts of these boundaries, but database-backed concurrency, workflow, and rollback behavior have not been validated because QA is not configured.
 
-## Decisions to revisit
+## Operations
 
-- Whether branch-level stock is partitioned into mandatory warehouses for every branch.
-- Tax, currency, accounting, and invoice rules for the company's jurisdiction.
-- Expected volume, retention, backup objectives, and hosting provider.
-- Whether Auth.js credentials or an external identity provider is appropriate for production.
+The application has `dev`, `build`, `start`, `lint`, `typecheck`, `test`, Prisma generate/migrate/deploy, and initial-admin bootstrap scripts. Production hosting, secret management, health monitoring, backups, restore drills, and deployment automation are not configured. Database command safety is described in [QA database setup](./qa-database.md).

@@ -1,35 +1,31 @@
-# Security policy
+# Authentication and security status
 
-## Security status
+This document records implemented controls and unverified areas. It is not a penetration-test result or a claim that the system is production-ready.
 
-This is the intended baseline, not a claim that controls have been implemented or independently assessed. Security-sensitive features require tests before release.
+## Implemented controls
 
-## Identity and sessions
+- Auth.js Credentials authentication. Passwords are checked using bcryptjs; unknown-user authentication still performs a dummy-hash check.
+- JWT sessions have an eight-hour maximum age. Session callbacks verify that the account is still active and that its `sessionVersion` matches, supporting revocation after password changes.
+- Five consecutive failed attempts lock an active account for 15 minutes. Public authentication failures do not identify whether an account exists.
+- Auth.js proxy protection covers application pages; API handlers perform their own authorization checks.
+- `authorizeRequest` reloads the active user, roles, permissions, and direct location assignments from the database for protected API requests. `SUPER_ADMIN` is an explicit application-level bypass.
+- User and role administration are Super Admin-only. System roles, including `SUPER_ADMIN`, cannot be edited through the role update endpoint.
+- Branch and warehouse queries apply server-side location scopes. Inventory, purchasing, transfers, and reports further check the relevant warehouse/branch.
+- Zod validates request bodies and query filters; raw SQL uses Prisma tagged parameters. CSV output neutralizes spreadsheet formula prefixes.
+- Audit events are written for covered administrative, catalog, inventory, purchase, and transfer operations. Password values are not included in user audit details.
+- User deactivation and password changes invalidate sessions through `isActive` and `sessionVersion`.
 
-- Use Auth.js or a reviewed identity provider; persist sessions securely and use HTTPS-only, `HttpOnly`, appropriately `SameSite` cookies in production.
-- If local passwords are supported, hash with a modern adaptive password-hashing algorithm via a maintained library. Never store or log plaintext passwords.
-- Invitation and reset links must be random, single-use, short-lived, and stored as hashes.
-- Rate-limit login, password reset, and other abuse-prone endpoints. Avoid account enumeration in public responses.
+## Limitations and required verification
 
-## Authorization and branch isolation
+- Authentication, role matrix, branch isolation, session expiry/revocation, CRUD, and workflow behavior have not been integration-tested against a database. The QA database configuration is currently absent.
+- The current lockout is account-based; no network/IP rate limiter is configured.
+- The application has not had an independent security assessment. Production cookie/HTTPS behavior, deployment headers/CSP, database least-privilege access, monitoring, and recovery procedures require deployment-specific verification.
+- Role administration accepts permission-code strings and upserts unknown codes. Unknown codes do not grant any API capability unless a handler checks that exact code, but permission catalog management is not a separate controlled UI.
+- Damage status, currency, and editable setting semantics are not defined by the schema.
+- Never run bootstrap, migrations, or tests using the repository's configured `consultancy_outfit` database. Follow the [QA database procedure](./qa-database.md).
 
-- Apply permission checks on every protected server action, Route Handler, and service entry point.
-- Resolve effective permissions server-side. Do not trust role names, branch identifiers, or permission claims from request bodies or client state.
-- Scope every branch-owned query and mutation to authorized branch IDs; verify resource ownership after resolving IDs.
-- Company-wide access is an explicit permission, not a special case inferred from a role label.
-- Add negative tests proving a user assigned to one branch cannot read or mutate another branch's records.
+## Permission enforcement
 
-## Data and application protections
+Client-side navigation is not a security boundary. Route handlers use named permissions and service/query filters; the `SUPER_ADMIN` exception is deliberate. Audit logs require both `audit.read` and Super Admin. User and role management endpoints enforce Super Admin directly. Notifications are always filtered by the authenticated user ID.
 
-- Validate all external input; use Prisma parameterized queries and avoid unsafe raw SQL.
-- Keep secrets in deployment environment/secret storage. Commit placeholder-only `.env.example`; exclude `.env*` secrets from Git.
-- Apply CSRF protections appropriate to cookie-authenticated mutations, output encoding, restrictive content security policy, and secure headers.
-- File upload support must validate size, detected content type, storage policy, and access controls before being enabled.
-- Return generic external errors; log sanitized diagnostic detail with request correlation IDs.
-- Protect audit history against application-level editing/deletion and restrict read access.
-
-## Operations
-
-- Use least-privilege database credentials, encrypted transport, encrypted backups, dependency updates, and documented restore tests.
-- Define retention, privacy, breach response, and jurisdiction-specific legal obligations before production deployment.
-- Run dependency, static analysis, and security checks in CI. Review migrations and permission changes.
+See the [API permission table](./api.md#authentication-and-authorization) for route requirements.
