@@ -5,6 +5,7 @@ import {
   ConfirmationDialog,
   InlineFeedback,
   PageHeader,
+  PaginationControls,
   StatePanel,
   StatusBadge,
 } from "@/components/workspace/workspace-ui";
@@ -45,6 +46,7 @@ const blankUser: UserForm = {
   branchIds: [],
   warehouseIds: [],
 };
+const usersPerPage = 20;
 const fieldClass = "mt-1.5 block h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm outline-none transition focus:border-[var(--app-brand)] focus:ring-4 focus:ring-emerald-500/10 disabled:bg-slate-50";
 const multiSelectClass = "mt-1.5 block min-h-28 w-full rounded-xl border border-slate-200 bg-white px-2 py-2 text-sm shadow-sm outline-none focus:border-[var(--app-brand)] focus:ring-4 focus:ring-emerald-500/10 disabled:bg-slate-50";
 const labelClass = "block text-[13px] font-medium text-slate-600";
@@ -60,6 +62,7 @@ export default function UsersPage() {
   const [pendingUser, setPendingUser] = useState<UserItem | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [page, setPage] = useState(1);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
@@ -126,6 +129,12 @@ export default function UsersPage() {
       return matchesSearch && matchesStatus;
     });
   }, [search, statusFilter, users]);
+  const totalPages = Math.ceil(filteredUsers.length / usersPerPage);
+  const currentPage = Math.min(page, Math.max(totalPages, 1));
+  const visibleUsers = filteredUsers.slice(
+    (currentPage - 1) * usersPerPage,
+    currentPage * usersPerPage,
+  );
 
   function editUser(user: UserItem) {
     setError("");
@@ -382,11 +391,11 @@ export default function UsersPage() {
               <div className="grid gap-2 sm:grid-cols-[minmax(14rem,1fr)_10rem]">
                 <label>
                   <span className="sr-only">Search accounts</span>
-                  <input className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm shadow-sm outline-none focus:border-[var(--app-brand)] focus:ring-4 focus:ring-emerald-500/10" onChange={(event) => setSearch(event.target.value)} placeholder="Search name, email, role, location" type="search" value={search} />
+                  <input className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm shadow-sm outline-none focus:border-[var(--app-brand)] focus:ring-4 focus:ring-emerald-500/10" onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search name, email, role, location" type="search" value={search} />
                 </label>
                 <label>
                   <span className="sr-only">Filter by account status</span>
-                  <select className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm outline-none focus:border-[var(--app-brand)] focus:ring-4 focus:ring-emerald-500/10" onChange={(event) => setStatusFilter(event.target.value)} value={statusFilter}>
+                  <select className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm outline-none focus:border-[var(--app-brand)] focus:ring-4 focus:ring-emerald-500/10" onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }} value={statusFilter}>
                     <option value="all">All statuses</option>
                     <option value="active">Active</option>
                     <option value="inactive">Inactive</option>
@@ -409,7 +418,7 @@ export default function UsersPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {filteredUsers.map((user) => {
+                    {visibleUsers.map((user) => {
                       const locations = [
                         ...user.branchAssignments.map(({ branch }) => branch.name),
                         ...user.warehouseAssignments.map(({ warehouse }) => warehouse.name),
@@ -451,6 +460,16 @@ export default function UsersPage() {
               <StatePanel
                 description={search || statusFilter !== "all" ? "Change your search or status filter to see more accounts." : "Create an account to begin managing workspace access."}
                 title={users.length ? "No matching accounts" : "No user accounts found"}
+              />
+            )}
+            {filteredUsers.length > 0 && (
+              <PaginationControls
+                disabled={loading}
+                limit={usersPerPage}
+                onPageChange={setPage}
+                page={currentPage}
+                total={filteredUsers.length}
+                totalPages={totalPages}
               />
             )}
           </section>
