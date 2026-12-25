@@ -81,11 +81,27 @@ function purchaseWhere(
   query: PurchaseReportQuery,
   scope?: ReportScope,
 ): Prisma.PurchaseOrderWhereInput {
+  const warehouseConditions: Prisma.WarehouseWhereInput[] = [
+    warehouseFilter(query, scope),
+  ];
+  if (query.warehouseSearch) {
+    warehouseConditions.push({
+      name: { contains: query.warehouseSearch, mode: "insensitive" },
+    });
+  }
+  if (query.branchSearch) {
+    warehouseConditions.push({
+      branch: { is: { name: { contains: query.branchSearch, mode: "insensitive" } } },
+    });
+  }
   return {
     ...(query.status && { status: query.status }),
     ...(query.supplierId && { supplierId: query.supplierId }),
+    ...(query.supplierSearch && {
+      supplier: { is: { name: { contains: query.supplierSearch, mode: "insensitive" } } },
+    }),
     ...(dateFilter(query) && { createdAt: dateFilter(query) }),
-    warehouse: { is: warehouseFilter(query, scope) },
+    warehouse: { is: { AND: warehouseConditions } },
   };
 }
 
@@ -97,10 +113,19 @@ function purchaseSqlWhere(query: PurchaseReportQuery, scope?: ReportScope) {
   if (query.supplierId) {
     conditions.push(Prisma.sql`po."supplierId" = ${query.supplierId}::uuid`);
   }
+  if (query.supplierSearch) {
+    conditions.push(Prisma.sql`s."name" ILIKE ${`%${query.supplierSearch}%`}`);
+  }
   if (query.from) conditions.push(Prisma.sql`po."createdAt" >= ${new Date(query.from)}`);
   if (query.to) conditions.push(Prisma.sql`po."createdAt" <= ${new Date(query.to)}`);
   if (query.branchId) conditions.push(Prisma.sql`w."branchId" = ${query.branchId}::uuid`);
   if (query.warehouseId) conditions.push(Prisma.sql`w."id" = ${query.warehouseId}::uuid`);
+  if (query.warehouseSearch) {
+    conditions.push(Prisma.sql`w."name" ILIKE ${`%${query.warehouseSearch}%`}`);
+  }
+  if (query.branchSearch) {
+    conditions.push(Prisma.sql`b."name" ILIKE ${`%${query.branchSearch}%`}`);
+  }
   if (scope?.branchIds || scope?.warehouseIds) {
     const accessible: Prisma.Sql[] = [];
     if (scope.branchIds) {
@@ -227,6 +252,8 @@ export async function getPurchaseReport(
         COALESCE(SUM(i."receivedQuantity" * i."unitCost"), 0)::numeric AS "receivedValue"
       FROM "PurchaseOrder" po
       JOIN "Warehouse" w ON w."id" = po."warehouseId"
+      JOIN "Branch" b ON b."id" = w."branchId"
+      JOIN "Supplier" s ON s."id" = po."supplierId"
       LEFT JOIN "PurchaseOrderItem" i ON i."purchaseOrderId" = po."id"
       ${purchaseSqlWhere(query, scope)}
     `),
@@ -240,7 +267,10 @@ export async function getPurchaseReport(
       branchId: query.branchId ?? null,
       warehouseId: query.warehouseId ?? null,
       supplierId: query.supplierId ?? null,
+      supplierSearch: query.supplierSearch ?? null,
       status: query.status ?? null,
+      warehouseSearch: query.warehouseSearch ?? null,
+      branchSearch: query.branchSearch ?? null,
       from: query.from ?? null,
       to: query.to ?? null,
     },
@@ -305,15 +335,39 @@ function damageWhere(
   query: DamageReportQuery,
   scope?: ReportScope,
 ): Prisma.StockMovementWhereInput {
+  const warehouseConditions: Prisma.WarehouseWhereInput[] = [
+    warehouseFilter(query, scope),
+  ];
+  if (query.warehouseSearch) {
+    warehouseConditions.push({
+      name: { contains: query.warehouseSearch, mode: "insensitive" },
+    });
+  }
+  if (query.branchSearch) {
+    warehouseConditions.push({
+      branch: { is: { name: { contains: query.branchSearch, mode: "insensitive" } } },
+    });
+  }
+  const inventoryConditions: Prisma.InventoryWhereInput[] = [
+    { warehouse: { is: { AND: warehouseConditions } } },
+  ];
+  if (query.productSearch) {
+    inventoryConditions.push({
+      product: {
+        is: {
+          OR: [
+            { name: { contains: query.productSearch, mode: "insensitive" } },
+            { sku: { contains: query.productSearch, mode: "insensitive" } },
+          ],
+        },
+      },
+    });
+  }
   return {
     type: "DAMAGE",
     ...(query.productId && { productId: query.productId }),
     ...(dateFilter(query) && { createdAt: dateFilter(query) }),
-    inventory: {
-      is: {
-        warehouse: { is: warehouseFilter(query, scope) },
-      },
-    },
+    inventory: { is: { AND: inventoryConditions } },
   };
 }
 
@@ -387,6 +441,9 @@ export async function getDamageReport(
       branchId: query.branchId ?? null,
       warehouseId: query.warehouseId ?? null,
       productId: query.productId ?? null,
+      productSearch: query.productSearch ?? null,
+      warehouseSearch: query.warehouseSearch ?? null,
+      branchSearch: query.branchSearch ?? null,
       from: query.from ?? null,
       to: query.to ?? null,
     },

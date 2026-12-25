@@ -8,6 +8,7 @@ import {
   StatePanel,
   StatusBadge,
 } from "@/components/workspace/workspace-ui";
+import ReportNavigation from "@/components/workspace/report-navigation";
 
 type Report = {
   summary: {
@@ -151,6 +152,7 @@ export default function ReportsPage() {
 
   return (
     <div className="space-y-6">
+      <ReportNavigation activeHref="/reports" />
       <PageHeader
         actions={
           <a

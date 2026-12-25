@@ -11,6 +11,7 @@ describe("purchase report query", () => {
     expect(purchaseReportQuerySchema.parse({
       branchId: uuid,
       supplierId: uuid,
+      supplierSearch: "acme",
       status: "RECEIVED",
       page: null,
       limit: null,
@@ -25,6 +26,7 @@ describe("purchase report query", () => {
       to: "2026-03-01T00:00:00Z",
     }).success).toBe(false);
     expect(purchaseReportQuerySchema.safeParse({ limit: "101" }).success).toBe(false);
+    expect(purchaseReportQuerySchema.safeParse({ supplierSearch: "x".repeat(101) }).success).toBe(false);
   });
 });
 
@@ -32,6 +34,7 @@ describe("damage report query", () => {
   it("validates product and location filters", () => {
     expect(damageReportQuerySchema.safeParse({
       productId: uuid,
+      productSearch: "shirt",
       warehouseId: uuid,
       format: "csv",
       page: "2",
