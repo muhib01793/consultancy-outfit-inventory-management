@@ -9,6 +9,7 @@ import type {
   CreateUserInput,
   UpdateRoleInput,
   UpdateUserInput,
+  UserListQuery,
 } from "./admin-schemas";
 
 export class AdminConflictError extends Error {
@@ -48,12 +49,57 @@ const userSelect = {
   warehouseAssignments: { select: { warehouseId: true, warehouse: { select: { name: true } } } },
 } satisfies Prisma.UserSelect;
 
-export async function listUsers() {
-  return prisma.user.findMany({
-    select: userSelect,
-    orderBy: { name: "asc" },
-    take: 200,
-  });
+export async function listUsers(query: UserListQuery) {
+  const where: Prisma.UserWhereInput = {
+    ...(query.status && { isActive: query.status === "active" }),
+    ...(query.search && {
+      OR: [
+        { name: { contains: query.search, mode: "insensitive" } },
+        { email: { contains: query.search, mode: "insensitive" } },
+        {
+          roles: {
+            some: {
+              role: {
+                OR: [
+                  { name: { contains: query.search, mode: "insensitive" } },
+                  { code: { contains: query.search, mode: "insensitive" } },
+                ],
+              },
+            },
+          },
+        },
+        {
+          branchAssignments: {
+            some: { branch: { name: { contains: query.search, mode: "insensitive" } } },
+          },
+        },
+        {
+          warehouseAssignments: {
+            some: { warehouse: { name: { contains: query.search, mode: "insensitive" } } },
+          },
+        },
+      ],
+    }),
+  };
+  const [data, total] = await prisma.$transaction([
+    prisma.user.findMany({
+      where,
+      select: userSelect,
+      orderBy: { name: "asc" },
+      skip: (query.page - 1) * query.limit,
+      take: query.limit,
+    }),
+    prisma.user.count({ where }),
+  ]);
+  return {
+    data,
+    pagination: {
+      page: query.page,
+      limit: query.limit,
+      total,
+      totalPages: Math.ceil(total / query.limit),
+    },
+  };
 }
 
 export async function createUser(input: CreateUserInput, actorId: string) {

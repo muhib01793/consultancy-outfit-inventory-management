@@ -8,7 +8,7 @@ import {
   createUser,
   listUsers,
 } from "@/modules/auth/admin-service";
-import { createUserSchema } from "@/modules/auth/admin-schemas";
+import { createUserSchema, userListQuerySchema } from "@/modules/auth/admin-schemas";
 
 async function requireSuperAdmin() {
   const user = await getAuthenticatedUser();
@@ -33,12 +33,25 @@ async function requireSuperAdmin() {
   return { user, response: null };
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const access = await requireSuperAdmin();
   if (access.response) return access.response;
 
   try {
-    return NextResponse.json({ success: true, data: await listUsers() });
+    const params = request.nextUrl.searchParams;
+    const validation = userListQuerySchema.safeParse({
+      search: params.get("search") ?? undefined,
+      status: params.get("status") ?? undefined,
+      page: params.get("page"),
+      limit: params.get("limit"),
+    });
+    if (!validation.success) {
+      return NextResponse.json(
+        { success: false, message: "Invalid query parameters.", errors: validation.error.issues },
+        { status: 400 },
+      );
+    }
+    return NextResponse.json({ success: true, ...(await listUsers(validation.data)) });
   } catch (error) {
     console.error("GET /api/users failed", {
       errorName: error instanceof Error ? error.name : "UnknownError",

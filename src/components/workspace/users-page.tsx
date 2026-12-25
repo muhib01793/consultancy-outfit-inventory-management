@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   ConfirmationDialog,
   InlineFeedback,
@@ -29,6 +29,7 @@ type RoleItem = {
   permissions: Array<{ permission: { code: string; name: string } }>;
 };
 type Option = { id: string; name: string; code?: string };
+type UserPagination = { page: number; limit: number; total: number; totalPages: number };
 type UserForm = {
   name: string;
   email: string;
@@ -46,7 +47,6 @@ const blankUser: UserForm = {
   branchIds: [],
   warehouseIds: [],
 };
-const usersPerPage = 20;
 const fieldClass = "mt-1.5 block h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm outline-none transition focus:border-[var(--app-brand)] focus:ring-4 focus:ring-emerald-500/10 disabled:bg-slate-50";
 const multiSelectClass = "mt-1.5 block min-h-28 w-full rounded-xl border border-slate-200 bg-white px-2 py-2 text-sm shadow-sm outline-none focus:border-[var(--app-brand)] focus:ring-4 focus:ring-emerald-500/10 disabled:bg-slate-50";
 const labelClass = "block text-[13px] font-medium text-slate-600";
@@ -63,16 +63,29 @@ export default function UsersPage() {
   const [pendingUser, setPendingUser] = useState<UserItem | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [appliedSearch, setAppliedSearch] = useState("");
+  const [appliedStatusFilter, setAppliedStatusFilter] = useState("all");
   const [page, setPage] = useState(1);
+  const [userPagination, setUserPagination] = useState<UserPagination | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [togglingId, setTogglingId] = useState("");
 
-  const request = useCallback(async () => {
+  const request = useCallback(async (
+    requestedPage = 1,
+    searchTerm = "",
+    accountStatus = "all",
+  ) => {
+    const userParams = new URLSearchParams({
+      page: String(requestedPage),
+      limit: "20",
+    });
+    if (searchTerm.trim()) userParams.set("search", searchTerm.trim());
+    if (accountStatus !== "all") userParams.set("status", accountStatus);
     const responses = await Promise.all([
-      fetch("/api/users"),
+      fetch(`/api/users?${userParams.toString()}`),
       fetch("/api/roles"),
       fetch("/api/branches?limit=100"),
       fetch("/api/warehouses?limit=100"),
@@ -82,15 +95,22 @@ export default function UsersPage() {
     if (failed >= 0) throw new Error(results[failed].message || "Unable to load user administration.");
     return {
       users: results[0].data as UserItem[],
+      pagination: results[0].pagination as UserPagination,
       roles: results[1].data as RoleItem[],
       branches: results[2].data as Option[],
       warehouses: results[3].data as Option[],
     };
   }, []);
 
-  const refresh = useCallback(async () => {
-    const data = await request();
+  const refresh = useCallback(async (
+    requestedPage = 1,
+    searchTerm = "",
+    accountStatus = "all",
+  ) => {
+    const data = await request(requestedPage, searchTerm, accountStatus);
     setUsers(data.users);
+    setUserPagination(data.pagination);
+    setPage(data.pagination.page);
     setRoles(data.roles);
     setBranches(data.branches);
     setWarehouses(data.warehouses);
@@ -99,10 +119,11 @@ export default function UsersPage() {
 
   useEffect(() => {
     let active = true;
-    request()
+    request(1, "", "all")
       .then((data) => {
         if (active) {
           setUsers(data.users);
+          setUserPagination(data.pagination);
           setRoles(data.roles);
           setBranches(data.branches);
           setWarehouses(data.warehouses);
@@ -115,27 +136,32 @@ export default function UsersPage() {
     return () => { active = false; };
   }, [request]);
 
-  const filteredUsers = useMemo(() => {
-    const term = search.trim().toLocaleLowerCase();
-    return users.filter((user) => {
-      const matchesSearch = !term || [
-        user.name,
-        user.email,
-        ...user.roles.map(({ role }) => `${role.name} ${role.code}`),
-        ...user.branchAssignments.map(({ branch }) => branch.name),
-        ...user.warehouseAssignments.map(({ warehouse }) => warehouse.name),
-      ].some((value) => value.toLocaleLowerCase().includes(term));
-      const matchesStatus = statusFilter === "all" ||
-        (statusFilter === "active" ? user.isActive : !user.isActive);
-      return matchesSearch && matchesStatus;
-    });
-  }, [search, statusFilter, users]);
-  const totalPages = Math.ceil(filteredUsers.length / usersPerPage);
-  const currentPage = Math.min(page, Math.max(totalPages, 1));
-  const visibleUsers = filteredUsers.slice(
-    (currentPage - 1) * usersPerPage,
-    currentPage * usersPerPage,
-  );
+  async function reloadUsers(requestedPage: number, searchTerm: string, accountStatus: string) {
+    setLoading(true);
+    setError("");
+    try {
+      await refresh(requestedPage, searchTerm, accountStatus);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Unable to load user administration.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function applyUserFilters(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setAppliedSearch(search);
+    setAppliedStatusFilter(statusFilter);
+    void reloadUsers(1, search, statusFilter);
+  }
+
+  function resetUserFilters() {
+    setSearch("");
+    setStatusFilter("all");
+    setAppliedSearch("");
+    setAppliedStatusFilter("all");
+    void reloadUsers(1, "", "all");
+  }
 
   function editUser(user: UserItem) {
     setError("");
@@ -189,7 +215,7 @@ export default function UsersPage() {
       if (!response.ok || !result.success) throw new Error(result.message || "Unable to save user.");
       setMessage(result.message);
       cancelEdit();
-      await refresh();
+      await refresh(1, appliedSearch, appliedStatusFilter);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to save user.");
     } finally {
@@ -213,7 +239,7 @@ export default function UsersPage() {
       if (!response.ok || !result.success) throw new Error(result.message || "Unable to update user.");
       setMessage(result.message);
       setPendingUser(null);
-      await refresh();
+      await refresh(1, appliedSearch, appliedStatusFilter);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to update user.");
     } finally {
@@ -241,7 +267,7 @@ export default function UsersPage() {
       if (!response.ok || !result.success) throw new Error(result.message || "Unable to save role.");
       setMessage(result.message);
       cancelRoleEdit();
-      await refresh();
+      await refresh(1, appliedSearch, appliedStatusFilter);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to save role.");
     } finally {
@@ -262,10 +288,7 @@ export default function UsersPage() {
             className="h-10 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
             disabled={loading || saving || togglingId !== ""}
             onClick={() => {
-              setLoading(true);
-              void refresh().catch((caught: unknown) => {
-                setError(caught instanceof Error ? caught.message : "Unable to load user administration.");
-              }).finally(() => setLoading(false));
+              void reloadUsers(1, appliedSearch, appliedStatusFilter);
             }}
             type="button"
           >
@@ -286,10 +309,7 @@ export default function UsersPage() {
             <button
               className="h-9 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
               onClick={() => {
-                setLoading(true);
-                void refresh().catch((caught: unknown) => {
-                  setError(caught instanceof Error ? caught.message : "Unable to load user administration.");
-                }).finally(() => setLoading(false));
+                  void reloadUsers(1, appliedSearch, appliedStatusFilter);
               }}
               type="button"
             >
@@ -303,9 +323,9 @@ export default function UsersPage() {
         <>
           <section aria-label="Account overview" className="grid gap-4 sm:grid-cols-3">
             {[
-              { label: "Accounts", value: users.length, detail: "Loaded user records" },
-              { label: "Active accounts", value: users.filter((user) => user.isActive).length, detail: "Currently enabled" },
+              { label: "Matching accounts", value: userPagination?.total ?? 0, detail: "Using current filters" },
               { label: "Defined roles", value: roles.length, detail: "Available for assignment" },
+              { label: "Assignable locations", value: branches.length + warehouses.length, detail: "Branches and warehouses" },
             ].map((stat) => (
               <article className="rounded-2xl border border-[var(--app-line)] bg-white p-5 shadow-sm" key={stat.label}>
                 <p className="text-[13px] font-medium text-slate-500">{stat.label}</p>
@@ -407,26 +427,28 @@ export default function UsersPage() {
             <div className="flex flex-col gap-4 border-b border-slate-100 px-5 py-5 sm:flex-row sm:items-end sm:justify-between sm:px-6">
               <div>
                 <h2 className="text-base font-semibold text-slate-900">User accounts</h2>
-                <p className="mt-1 text-sm text-slate-500">{filteredUsers.length} of {users.length} accounts</p>
+                <p className="mt-1 text-sm text-slate-500">{userPagination?.total ?? 0} matching accounts</p>
               </div>
-              <div className="grid gap-2 sm:grid-cols-[minmax(14rem,1fr)_10rem]">
+              <form className="grid gap-2 sm:grid-cols-[minmax(14rem,1fr)_10rem_auto_auto]" onSubmit={applyUserFilters}>
                 <label>
                   <span className="sr-only">Search accounts</span>
-                  <input className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm shadow-sm outline-none focus:border-[var(--app-brand)] focus:ring-4 focus:ring-emerald-500/10" onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search name, email, role, location" type="search" value={search} />
+                  <input className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm shadow-sm outline-none focus:border-[var(--app-brand)] focus:ring-4 focus:ring-emerald-500/10" disabled={loading} onChange={(event) => setSearch(event.target.value)} placeholder="Search name, email, role, location" type="search" value={search} />
                 </label>
                 <label>
                   <span className="sr-only">Filter by account status</span>
-                  <select className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm outline-none focus:border-[var(--app-brand)] focus:ring-4 focus:ring-emerald-500/10" onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }} value={statusFilter}>
+                  <select className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm outline-none focus:border-[var(--app-brand)] focus:ring-4 focus:ring-emerald-500/10" disabled={loading} onChange={(event) => setStatusFilter(event.target.value)} value={statusFilter}>
                     <option value="all">All statuses</option>
                     <option value="active">Active</option>
                     <option value="inactive">Inactive</option>
                   </select>
                 </label>
-              </div>
+                <button className="h-10 rounded-xl bg-[var(--app-brand-strong)] px-3 text-xs font-semibold text-white transition hover:bg-emerald-900 disabled:opacity-60" disabled={loading} type="submit">Apply</button>
+                {(search || statusFilter !== "all") && <button className="h-10 rounded-xl px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 disabled:opacity-60" disabled={loading} onClick={resetUserFilters} type="button">Reset</button>}
+              </form>
             </div>
             {loading && users.length === 0 ? (
               <StatePanel description="Loading account records." loading title="Loading users" />
-            ) : filteredUsers.length ? (
+            ) : users.length ? (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[820px] text-left text-sm">
                   <thead className="bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
@@ -439,7 +461,7 @@ export default function UsersPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {visibleUsers.map((user) => {
+                    {users.map((user) => {
                       const locations = [
                         ...user.branchAssignments.map(({ branch }) => branch.name),
                         ...user.warehouseAssignments.map(({ warehouse }) => warehouse.name),
@@ -479,18 +501,18 @@ export default function UsersPage() {
               </div>
             ) : (
               <StatePanel
-                description={search || statusFilter !== "all" ? "Change your search or status filter to see more accounts." : "Create an account to begin managing workspace access."}
-                title={users.length ? "No matching accounts" : "No user accounts found"}
+                description={appliedSearch || appliedStatusFilter !== "all" ? "Change your search or status filter to see more accounts." : "Create an account to begin managing workspace access."}
+                title={userPagination?.total ? "No accounts on this page" : "No matching accounts"}
               />
             )}
-            {filteredUsers.length > 0 && (
+            {userPagination && (
               <PaginationControls
-                disabled={loading}
-                limit={usersPerPage}
-                onPageChange={setPage}
-                page={currentPage}
-                total={filteredUsers.length}
-                totalPages={totalPages}
+                disabled={loading || saving}
+                limit={userPagination.limit}
+                onPageChange={(nextPage) => void reloadUsers(nextPage, appliedSearch, appliedStatusFilter)}
+                page={page}
+                total={userPagination.total}
+                totalPages={userPagination.totalPages}
               />
             )}
           </section>

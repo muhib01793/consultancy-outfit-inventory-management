@@ -10,6 +10,19 @@ const strongPassword = z
   .min(12, "Password must contain at least 12 characters.")
   .max(128, "Password cannot exceed 128 characters.");
 
+const queryPage = (fallback: number, maximum: number) =>
+  z.preprocess(
+    (value) => value === null ? fallback : Number(value),
+    z.number().int().min(1).max(maximum).refine(Number.isSafeInteger),
+  );
+
+export const userListQuerySchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  status: z.enum(["active", "inactive"]).optional(),
+  page: queryPage(1, 100000),
+  limit: queryPage(20, 100),
+});
+
 export const createUserSchema = z.object({
   name: z.string().trim().min(2).max(120),
   email: z.string().trim().email().max(320).transform((value) => value.toLowerCase()),
@@ -71,3 +84,4 @@ export type CreateUserInput = z.infer<typeof createUserSchema>;
 export type UpdateUserInput = z.infer<typeof updateUserSchema>;
 export type CreateRoleInput = z.infer<typeof createRoleSchema>;
 export type UpdateRoleInput = z.infer<typeof updateRoleSchema>;
+export type UserListQuery = z.infer<typeof userListQuerySchema>;

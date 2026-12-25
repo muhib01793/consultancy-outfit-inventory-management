@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { createRoleSchema, updateRoleSchema, updateUserSchema } from "./admin-schemas";
+import {
+  createRoleSchema,
+  updateRoleSchema,
+  updateUserSchema,
+  userListQuerySchema,
+} from "./admin-schemas";
 
 describe("administration schemas", () => {
   it("rejects a user update that removes all roles", () => {
@@ -22,5 +27,14 @@ describe("administration schemas", () => {
     expect(updateRoleSchema.safeParse({
       permissionCodes: ["inventory.read", "inventory.read"],
     }).success).toBe(false);
+  });
+
+  it("defaults the user directory query and bounds its pagination", () => {
+    expect(userListQuerySchema.parse({ page: null, limit: null })).toMatchObject({
+      page: 1,
+      limit: 20,
+    });
+    expect(userListQuerySchema.safeParse({ page: "0", limit: "20" }).success).toBe(false);
+    expect(userListQuerySchema.safeParse({ page: "1", limit: "101" }).success).toBe(false);
   });
 });
